@@ -1,4 +1,4 @@
-"""登录、注册、令牌与密码应用用例。"""
+"""登录、令牌与密码应用用例。"""
 
 from __future__ import annotations
 
@@ -35,33 +35,6 @@ class AuthenticationService:
         if not identity.is_active:
             raise AuthenticationException("用户账户已被禁用")
         return identity, await self._create_tokens(identity, remember_me=remember_me)
-
-    async def register(
-        self,
-        *,
-        username: str,
-        email: str,
-        password: str,
-        confirm_password: str,
-        full_name: str,
-        phone: str | None,
-    ) -> AuthenticatedIdentity:
-        if password != confirm_password:
-            raise BusinessLogicException("密码和确认密码不匹配")
-        if self._repository.find_active_by_login(username):
-            raise BusinessLogicException("用户名已存在")
-        if self._repository.find_active_by_login(email):
-            raise BusinessLogicException("邮箱已被注册")
-        normalized_phone = phone.strip() if phone else None
-        normalized_phone = normalized_phone or None
-        password_hash = await self._password_hasher.hash(password)
-        return self._repository.create_user(
-            username=username,
-            email=email,
-            phone=normalized_phone,
-            full_name=full_name,
-            password_hash=password_hash,
-        )
 
     async def refresh(self, refresh_token: str) -> TokenPair:
         payload = await self._token_manager.verify_token(refresh_token, "refresh")

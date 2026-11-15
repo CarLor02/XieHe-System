@@ -13,7 +13,6 @@ import { useAuth, useUser } from '@/lib/api';
 import { withNavigationCacheBuster } from '@/lib/api/session/sessionEffects';
 import { validateLoginForm } from '@xiehe/auth-core';
 import { Building2, Eye, EyeOff } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 function redirectToDashboard() {
@@ -224,17 +223,6 @@ export default function LoginPage() {
               '登录'
             )}
           </button>
-
-          {/* 注册链接 */}
-          <div className="text-center text-sm">
-            <span className="text-gray-600">还没有账号？</span>
-            <Link
-              href="/auth/register"
-              className="ml-1 text-blue-600 hover:text-blue-800 hover:underline"
-            >
-              立即注册
-            </Link>
-          </div>
         </form>
       </div>
     </div>

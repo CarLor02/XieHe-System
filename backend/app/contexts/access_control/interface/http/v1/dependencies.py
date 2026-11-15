@@ -12,6 +12,7 @@ from app.contexts.access_control.application import (
     AccessPrincipal,
     AuthenticationService,
     ProfileService,
+    UserManagementService,
 )
 from app.contexts.access_control.infrastructure import (
     BcryptPasswordHasher,
@@ -39,6 +40,12 @@ def get_authentication_service(
         BcryptPasswordHasher(security_manager),
         security_manager,
     )
+
+
+def get_user_management_service(
+    repository: SqlAlchemyIdentityRepository = Depends(get_identity_repository),
+) -> UserManagementService:
+    return UserManagementService(repository, BcryptPasswordHasher(security_manager))
 
 
 def get_profile_service(

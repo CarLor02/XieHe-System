@@ -21,6 +21,16 @@ class AccessPrincipal(TypedDict):
     api_key_name: NotRequired[Any]
 
 
+class DirectoryUserData(TypedDict):
+    id: int
+    username: str
+    email: str
+    full_name: str
+    is_active: bool
+    created_at: str
+    updated_at: str
+
+
 @dataclass(frozen=True, slots=True)
 class TokenPair:
     access_token: str

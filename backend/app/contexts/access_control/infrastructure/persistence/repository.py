@@ -6,10 +6,12 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.contexts.access_control.application.dto import UserProfile
+from app.contexts.access_control.application.dto import DirectoryUserData, UserProfile
 from app.contexts.access_control.domain import AuthenticatedIdentity
+from app.core.system.exceptions import BusinessLogicException
 
 from .models import Department, User
 
@@ -66,7 +68,17 @@ class SqlAlchemyIdentityRepository:
             is_deleted=False,
         )
         self._session.add(user)
-        self._session.commit()
+        try:
+            self._session.commit()
+        except IntegrityError as exc:
+            self._session.rollback()
+            # 禁用账号和并发建号也受数据库唯一索引约束。
+            conflicts = [User.username == username, User.email == email]
+            if phone:
+                conflicts.append(User.phone == phone)
+            if self._session.query(User.id).filter(or_(*conflicts)).first():
+                raise BusinessLogicException("用户名、邮箱或手机号已被使用") from exc
+            raise
         self._session.refresh(user)
         return self._identity(user)
 
@@ -130,7 +142,7 @@ class SqlAlchemyIdentityRepository:
         self._session.refresh(user)
         return self._profile(user)
 
-    def list_users(self) -> list[dict[str, Any]]:
+    def list_users(self) -> list[DirectoryUserData]:
         users = (
             self._session.query(User)
             .filter(or_(User.is_deleted.is_(False), User.is_deleted.is_(None)))

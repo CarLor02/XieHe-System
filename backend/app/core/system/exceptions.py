@@ -166,17 +166,19 @@ async def validation_exception_handler(
 ) -> JSONResponse:
     """请求验证异常处理器"""
 
-    logger.emit_event(
-        LogLevel.WARNING,
-        message=f"Validation Exception: {exc.errors()} "
-        f"- Path: {request.url.path} - Method: {request.method}",
-    )
-
     # 格式化验证错误信息
     errors = []
     for error in exc.errors():
         field = ".".join(str(loc) for loc in error["loc"])
         errors.append({"field": field, "message": error["msg"], "type": error["type"]})
+
+    # Pydantic 的原始错误可能包含整份建号请求，日志只记录字段位置和错误类型。
+    issues = [(item["field"], item["type"]) for item in errors]
+    logger.emit_event(
+        LogLevel.WARNING,
+        message=f"Validation Exception: {issues} "
+        f"- Path: {request.url.path} - Method: {request.method}",
+    )
 
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

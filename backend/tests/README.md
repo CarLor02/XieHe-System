@@ -77,8 +77,6 @@ uv run pytest --collect-only tests --no-cov -q
 cd backend
 python tests/manual/auth_manual.py
 python tests/manual/auth_manual.py login
-python tests/manual/auth_manual.py register
-python tests/manual/auth_manual.py full
 ```
 
 ## 数据库工具

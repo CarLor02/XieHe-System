@@ -697,6 +697,48 @@
         "title": "ApiResponse[ComponentTestResult]",
         "type": "object"
       },
+      "ApiResponse_CreateUserResult_": {
+        "example": {
+          "code": 200,
+          "data": {
+            "key": "value"
+          },
+          "message": "操作成功",
+          "timestamp": "2026-02-08T10:00:00"
+        },
+        "properties": {
+          "code": {
+            "default": 200,
+            "description": "业务状态码",
+            "title": "Code",
+            "type": "integer"
+          },
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreateUserResult"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "default": "操作成功",
+            "description": "响应消息",
+            "title": "Message",
+            "type": "string"
+          },
+          "timestamp": {
+            "description": "响应时间戳",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponse[CreateUserResult]",
+        "type": "object"
+      },
       "ApiResponse_DashboardOverview_": {
         "example": {
           "code": 200,
@@ -2458,48 +2500,6 @@
         "title": "ApiResponse[RefreshTokenResult]",
         "type": "object"
       },
-      "ApiResponse_RegisterResult_": {
-        "example": {
-          "code": 200,
-          "data": {
-            "key": "value"
-          },
-          "message": "操作成功",
-          "timestamp": "2026-02-08T10:00:00"
-        },
-        "properties": {
-          "code": {
-            "default": 200,
-            "description": "业务状态码",
-            "title": "Code",
-            "type": "integer"
-          },
-          "data": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RegisterResult"
-              }
-            ],
-            "description": "响应数据"
-          },
-          "message": {
-            "default": "操作成功",
-            "description": "响应消息",
-            "title": "Message",
-            "type": "string"
-          },
-          "timestamp": {
-            "description": "响应时间戳",
-            "title": "Timestamp",
-            "type": "string"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "ApiResponse[RegisterResult]",
-        "type": "object"
-      },
       "ApiResponse_ReportResponse_": {
         "example": {
           "code": 200,
@@ -3998,6 +3998,88 @@
           "mime_type"
         ],
         "title": "CreateUploadSessionRequest",
+        "type": "object"
+      },
+      "CreateUserRequest": {
+        "additionalProperties": false,
+        "description": "由超级管理员创建普通用户。",
+        "properties": {
+          "confirm_password": {
+            "description": "确认密码",
+            "maxLength": 128,
+            "minLength": 6,
+            "title": "Confirm Password",
+            "type": "string"
+          },
+          "email": {
+            "description": "邮箱地址",
+            "format": "email",
+            "maxLength": 100,
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "description": "姓名",
+            "maxLength": 50,
+            "minLength": 2,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "password": {
+            "description": "密码",
+            "maxLength": 128,
+            "minLength": 6,
+            "title": "Password",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "手机号",
+            "title": "Phone"
+          },
+          "username": {
+            "description": "用户名",
+            "maxLength": 50,
+            "minLength": 3,
+            "pattern": "^[a-zA-Z0-9_]+$",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "email",
+          "password",
+          "confirm_password",
+          "full_name"
+        ],
+        "title": "CreateUserRequest",
+        "type": "object"
+      },
+      "CreateUserResult": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username"
+        ],
+        "title": "CreateUserResult",
         "type": "object"
       },
       "DashboardOverview": {
@@ -7142,18 +7224,6 @@
         "title": "RefreshTokenResult",
         "type": "object"
       },
-      "RegisterResult": {
-        "properties": {
-          "user": {
-            "$ref": "#/components/schemas/UserResponse"
-          }
-        },
-        "required": [
-          "user"
-        ],
-        "title": "RegisterResult",
-        "type": "object"
-      },
       "ReportCreate": {
         "description": "创建报告模型",
         "properties": {
@@ -10031,67 +10101,6 @@
         "title": "UserLogin",
         "type": "object"
       },
-      "UserRegister": {
-        "description": "用户注册请求模型",
-        "properties": {
-          "confirm_password": {
-            "description": "确认密码",
-            "maxLength": 128,
-            "minLength": 6,
-            "title": "Confirm Password",
-            "type": "string"
-          },
-          "email": {
-            "description": "邮箱地址",
-            "format": "email",
-            "title": "Email",
-            "type": "string"
-          },
-          "full_name": {
-            "description": "姓名",
-            "maxLength": 100,
-            "minLength": 2,
-            "title": "Full Name",
-            "type": "string"
-          },
-          "password": {
-            "description": "密码",
-            "maxLength": 128,
-            "minLength": 6,
-            "title": "Password",
-            "type": "string"
-          },
-          "phone": {
-            "anyOf": [
-              {
-                "maxLength": 20,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "手机号",
-            "title": "Phone"
-          },
-          "username": {
-            "description": "用户名",
-            "maxLength": 50,
-            "minLength": 3,
-            "title": "Username",
-            "type": "string"
-          }
-        },
-        "required": [
-          "username",
-          "email",
-          "password",
-          "confirm_password",
-          "full_name"
-        ],
-        "title": "UserRegister",
-        "type": "object"
-      },
       "UserResponse": {
         "description": "用户信息响应模型",
         "properties": {
@@ -11602,137 +11611,6 @@
           }
         },
         "summary": "刷新令牌",
-        "tags": [
-          "认证管理"
-        ]
-      }
-    },
-    "/api/v1/auth/register": {
-      "post": {
-        "operationId": "register",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserRegister"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_RegisterResult_"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "用户注册",
         "tags": [
           "认证管理"
         ]
@@ -20235,6 +20113,142 @@
         ]
       }
     },
+    "/api/v1/permissions/users/create": {
+      "post": {
+        "operationId": "create_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CreateUserResult_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "超级管理员创建普通用户",
+        "tags": [
+          "用户管理"
+        ]
+      }
+    },
     "/api/v1/permissions/users/list": {
       "post": {
         "operationId": "get_users",
@@ -20365,7 +20379,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Get Users",
+        "summary": "超级管理员查询用户列表",
         "tags": [
           "用户管理"
         ]

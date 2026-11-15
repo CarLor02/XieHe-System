@@ -12,14 +12,12 @@ import {
 } from '@/infrastructure/http';
 import type {
   LoginCredentials,
-  RegisterRequest,
   SessionUser,
 } from '@xiehe/api-contracts';
 import { createUserSession, type UserSession } from '@xiehe/auth-core';
 import { clearPersistedAuthState, redirectToLogin } from './sessionEffects';
 
 export type { LoginCredentials } from '@xiehe/api-contracts';
-export type RegisterData = RegisterRequest;
 
 interface LogoutOptions {
   redirectToLogin?: boolean;
@@ -34,7 +32,6 @@ interface SessionState {
   isLoggingOut: boolean;
   error: string | null;
   login: (credentials: LoginCredentials) => Promise<boolean>;
-  register: (userData: RegisterData) => Promise<boolean>;
   logout: (options?: LogoutOptions) => Promise<void>;
   refreshAccessToken: () => Promise<boolean>;
   forceLogout: (context?: Record<string, unknown>) => void;
@@ -108,22 +105,6 @@ export const useSessionStore = create<SessionState>()(
             isLoading: false,
             isLoggingOut: false,
             error: getApiErrorMessage(error, '登录失败，请检查用户名和密码'),
-          });
-          return false;
-        }
-      },
-
-      register: async userData => {
-        try {
-          set({ isLoading: true, error: null });
-          await apiSdk.auth.register(userData);
-          set({ isLoading: false, error: null });
-          return true;
-        } catch (error: any) {
-          sessionStoreLogging.registerFailed(error);
-          set({
-            isLoading: false,
-            error: getApiErrorMessage(error, '注册失败，请稍后重试'),
           });
           return false;
         }
@@ -385,7 +366,6 @@ configureWebSessionBridge({
 export const useAuth = () => {
   const {
     login,
-    register,
     logout,
     refreshAccessToken,
     forceLogout,
@@ -398,7 +378,6 @@ export const useAuth = () => {
 
   return {
     login,
-    register,
     logout,
     forceLogout,
     refreshAccessToken,

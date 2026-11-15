@@ -70,10 +70,6 @@ export const sessionStoreLogging = {
     storeLogger.warn('login failed', buildErrorSummary(error));
   },
 
-  registerFailed(error: unknown) {
-    storeLogger.warn('register failed', buildErrorSummary(error));
-  },
-
   logoutRequested(session: UserSession | null | undefined) {
     storeLogger.info('logout requested', {
       ...buildSessionSnapshot(session),

@@ -26,7 +26,7 @@ def test_frontend_nginx_limits_high_risk_backend_paths() -> None:
 
     assert "location ~ ^/api/v1/auth/(login|logout)$" in config
     assert (
-        "location ~ ^/api/v1/auth/(register|refresh|password/(reset|reset/confirm|change))$"
+        "location ~ ^/api/v1/(permissions/users/create|auth/(refresh|password/(reset|reset/confirm|change)))$"
         in config
     )
     assert "limit_req zone=api_auth burst=3 nodelay;" in config

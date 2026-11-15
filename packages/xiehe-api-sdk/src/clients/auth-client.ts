@@ -8,7 +8,6 @@ import type {
   CompleteAvatarUploadRequest,
   LoginCredentials,
   PasswordChangeRequest,
-  RegisterRequest,
   UserInfo,
   UserUpdateRequest,
 } from '@xiehe/api-contracts';
@@ -18,7 +17,6 @@ export function createAuthClient(http: HttpApi, apiClient: HttpClient) {
   return {
     login: (credentials: LoginCredentials) =>
       authApi.requestLogin({ remember_me: false, ...credentials }),
-    register: (request: RegisterRequest) => authApi.requestRegister(request),
     refresh: (refresh_token: string) =>
       authApi.requestRefreshToken({ refresh_token }),
     logout: (options?: HttpRequestOptions) =>

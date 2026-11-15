@@ -1,7 +1,6 @@
 import type {
   UserResponse,
   UserLogin,
-  UserRegister,
   LoginResult,
   RefreshTokenResult,
   UserUpdate,
@@ -26,7 +25,6 @@ export type UserInfo = Pick<
   Partial<UserResponse>;
 export type LoginCredentials = Omit<UserLogin, 'remember_me'> &
   Partial<Pick<UserLogin, 'remember_me'>>;
-export type RegisterRequest = UserRegister;
 export type LoginResponse = Omit<LoginResult, 'user'> & { user: SessionUser };
 export type RefreshTokenRequest = { refresh_token: string };
 export type RefreshTokenResponse = RefreshTokenResult;

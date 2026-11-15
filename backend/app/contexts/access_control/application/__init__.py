@@ -3,6 +3,7 @@
 from .authentication_service import AuthenticationService
 from .dto import AccessPrincipal, TokenPair, UserProfile
 from .profile_service import ProfileService
+from .user_management_service import UserManagementService
 
 __all__ = [
     "AccessPrincipal",
@@ -10,4 +11,5 @@ __all__ = [
     "ProfileService",
     "TokenPair",
     "UserProfile",
+    "UserManagementService",
 ]

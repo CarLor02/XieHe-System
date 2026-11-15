@@ -304,8 +304,8 @@ Content-Type: application/json
 
 | 模块 | 前缀 | 说明 | 需要认证 |
 |------|------|------|----------|
-| 认证管理 | `/auth` | 登录、注册、令牌管理 | 部分 |
-| 用户管理 | `/users` | 用户CRUD、权限管理 | ✓ |
+| 认证管理 | `/auth` | 登录、令牌管理 | 部分 |
+| 用户管理 | `/permissions/users` | 查询用户、创建普通账号 | 超级管理员 |
 | 权限管理 | `/permissions` | 角色权限配置 | ✓ |
 | 患者管理 | `/patients` | 患者信息管理 | ✓ |
 | 文件上传 | `/upload` | 影像文件上传 | ✓ |
@@ -345,43 +345,7 @@ POST /api/v1/auth/login
 
 ---
 
-#### 1.2 用户注册
-```http
-POST /api/v1/auth/register
-```
-
-**请求体**:
-```json
-{
-  "username": "new_doctor",
-  "email": "doctor@hospital.com",
-  "password": "SecurePass123!",
-  "confirm_password": "SecurePass123!",
-  "full_name": "李医生",
-  "phone": "13800138000"
-}
-```
-
-**响应**:
-```json
-{
-  "code": 201,
-  "message": "注册成功",
-  "data": {
-    "user": {
-      "id": 2,
-      "username": "new_doctor",
-      "email": "doctor@hospital.com",
-      "full_name": "李医生"
-    }
-  },
-  "timestamp": "2025-01-30T10:00:00Z"
-}
-```
-
----
-
-#### 1.3 刷新Token
+#### 1.2 刷新Token
 ```http
 POST /api/v1/auth/refresh
 ```
@@ -412,7 +376,7 @@ POST /api/v1/auth/refresh
 
 ---
 
-#### 1.4 用户登出
+#### 1.3 用户登出
 ```http
 POST /api/v1/auth/logout
 ```
@@ -431,73 +395,29 @@ POST /api/v1/auth/logout
 
 ---
 
-### 2. 用户管理 (`/users`)
+### 2. 用户管理 (`/permissions/users`)
+
+以下接口需要超级管理员的 Bearer 令牌。未登录返回 401，权限不足返回 403。
 
 #### 2.1 获取用户列表
-```http
-GET /api/v1/users/
-```
 
-**Headers**: `Authorization: Bearer <token>`
+`POST /api/v1/permissions/users/list` 接收空 JSON 对象 `{}`，返回 `data.users`。每项包含用户 ID、用户名、邮箱、姓名、启用状态和创建、更新时间。
 
-**响应**:
+#### 2.2 创建用户
+
+`POST /api/v1/permissions/users/create` 创建可使用初始密码登录的普通账号。手机号可省略。
+
 ```json
 {
-  "code": 200,
-  "message": "获取成功",
-  "data": {
-    "items": [
-      {
-        "id": 1,
-        "username": "doctor_zhang",
-        "full_name": "张医生",
-        "email": "zhang@hospital.com",
-        "role": "doctor",
-        "is_active": true
-      }
-    ],
-    "pagination": {
-      "total": 1,
-      "page": 1,
-      "page_size": 20,
-      "total_pages": 1
-    }
-  },
-  "timestamp": "2025-01-30T10:00:00Z"
+  "username": "new_doctor",
+  "email": "doctor@hospital.com",
+  "full_name": "李医生",
+  "password": "Example123!",
+  "confirm_password": "Example123!"
 }
 ```
 
----
-
-#### 2.2 获取用户详情
-```http
-GET /api/v1/users/{user_id}
-```
-
-**Headers**: `Authorization: Bearer <token>`
-
-**路径参数**:
-- `user_id`: 用户ID
-
-**响应**:
-```json
-{
-  "code": 200,
-  "message": "获取成功",
-  "data": {
-    "id": 1,
-    "username": "doctor_zhang",
-    "full_name": "张医生",
-    "email": "zhang@hospital.com",
-    "phone": "13800138000",
-    "role": "doctor",
-    "department": "放射科",
-    "is_active": true,
-    "created_at": "2025-01-01T00:00:00Z"
-  },
-  "timestamp": "2025-01-30T10:00:00Z"
-}
-```
+成功时返回 HTTP 200，`data` 包含新用户的 `id` 和 `username`。密码不一致或账号信息重复时返回 HTTP 400。
 
 ---
 
@@ -1212,13 +1132,13 @@ GET /api/v1/health/
 }
 ```
 
-**5. 资源冲突 (409)**
+**5. 账号信息重复 (400)**
 ```json
 {
-  "code": 409,
-  "message": "用户名已被使用",
-  "error_code": "USERNAME_TAKEN",
-  "path": "/api/v1/auth/register",
+  "code": 400,
+  "message": "用户名已存在",
+  "error_code": "BUSINESS_ERROR",
+  "path": "/api/v1/permissions/users/create",
   "timestamp": "2025-01-30T10:00:00Z"
 }
 ```

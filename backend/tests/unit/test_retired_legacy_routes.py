@@ -7,7 +7,8 @@ def test_retired_legacy_routes_are_not_registered() -> None:
     paths = {route.path for route in api_router.routes}
 
     assert "/auth/password/change" in paths
-    assert "/permissions/users" in paths
+    assert "/permissions/users/list" in paths
+    assert "/auth/register" not in paths
     assert "/auth/password/reset" not in paths
     assert "/auth/password/reset/confirm" not in paths
     assert not any(path.startswith("/notifications") for path in paths)

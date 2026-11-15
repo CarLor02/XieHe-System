@@ -32,10 +32,8 @@ from ..schemas.auth import (
     LoginResult,
     PasswordChange,
     RefreshTokenResult,
-    RegisterResult,
     TokenRefresh,
     UserLogin,
-    UserRegister,
     UserResponse,
     UserUpdate,
 )
@@ -108,30 +106,6 @@ async def login(
     return success_response(
         data={**asdict(tokens), "user": _identity_response(identity)},
         message="登录成功",
-    )
-
-
-@router.post(
-    "/register",
-    summary="用户注册",
-    response_model=ApiResponse[RegisterResult],
-    operation_id="register",
-)
-async def register(
-    request: UserRegister,
-    service: AuthenticationService = Depends(get_authentication_service),
-) -> dict[str, object]:
-    identity = await service.register(
-        username=request.username,
-        email=str(request.email),
-        password=request.password,
-        confirm_password=request.confirm_password,
-        full_name=request.full_name,
-        phone=request.phone,
-    )
-    logger.emit_event(LogLevel.INFO, message=f"用户注册成功: {identity.username}")
-    return success_response(
-        data={"user": _identity_response(identity)}, message="注册成功"
     )
 
 

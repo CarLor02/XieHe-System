@@ -3,7 +3,7 @@ export interface LoginFormValue {
   password: string;
 }
 
-export interface RegisterFormValue {
+export interface CreateUserFormValue {
   username: string;
   email: string;
   password: string;
@@ -22,8 +22,8 @@ export function validateLoginForm(input: LoginFormValue): FormValidationErrors {
   return errors;
 }
 
-export function validateRegisterForm(
-  input: RegisterFormValue
+export function validateCreateUserForm(
+  input: CreateUserFormValue
 ): FormValidationErrors {
   const errors: FormValidationErrors = {};
   if (!input.username.trim()) errors.username = '请输入用户名';

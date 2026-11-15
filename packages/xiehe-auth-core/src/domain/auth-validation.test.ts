@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateLoginForm, validateRegisterForm } from './auth-validation';
+import { validateLoginForm, validateCreateUserForm } from './auth-validation';
 import { createUserSession } from './user-session';
 
 describe('auth core', () => {
-  it('validates login and optional registration phone', () => {
+  it('validates login and optional account phone', () => {
     expect(validateLoginForm({ username: '', password: '1' })).toEqual({
       username: '请输入用户名或邮箱',
       password: '密码至少6位',
     });
     expect(
-      validateRegisterForm({
+      validateCreateUserForm({
         username: 'doctor_1',
         email: 'doctor@example.com',
         password: 'abc123',

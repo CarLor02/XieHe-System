@@ -163,23 +163,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 用户注册 */
-        post: operations["register"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/dashboard/overview": {
         parameters: {
             query?: never;
@@ -1282,6 +1265,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/permissions/users/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 超级管理员创建普通用户 */
+        post: operations["create_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permissions/users/list": {
         parameters: {
             query?: never;
@@ -1291,7 +1291,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Get Users */
+        /** 超级管理员查询用户列表 */
         post: operations["get_users"];
         delete?: never;
         options?: never;
@@ -2092,6 +2092,38 @@ export type components = {
             code: number;
             /** @description 响应数据 */
             data: components["schemas"]["ComponentTestResult"];
+            /**
+             * Message
+             * @description 响应消息
+             * @default 操作成功
+             */
+            message: string;
+            /**
+             * Timestamp
+             * @description 响应时间戳
+             */
+            timestamp?: string;
+        };
+        /**
+         * ApiResponse[CreateUserResult]
+         * @example {
+         *       "code": 200,
+         *       "data": {
+         *         "key": "value"
+         *       },
+         *       "message": "操作成功",
+         *       "timestamp": "2026-02-08T10:00:00"
+         *     }
+         */
+        ApiResponse_CreateUserResult_: {
+            /**
+             * Code
+             * @description 业务状态码
+             * @default 200
+             */
+            code: number;
+            /** @description 响应数据 */
+            data: components["schemas"]["CreateUserResult"];
             /**
              * Message
              * @description 响应消息
@@ -3452,38 +3484,6 @@ export type components = {
             timestamp?: string;
         };
         /**
-         * ApiResponse[RegisterResult]
-         * @example {
-         *       "code": 200,
-         *       "data": {
-         *         "key": "value"
-         *       },
-         *       "message": "操作成功",
-         *       "timestamp": "2026-02-08T10:00:00"
-         *     }
-         */
-        ApiResponse_RegisterResult_: {
-            /**
-             * Code
-             * @description 业务状态码
-             * @default 200
-             */
-            code: number;
-            /** @description 响应数据 */
-            data: components["schemas"]["RegisterResult"];
-            /**
-             * Message
-             * @description 响应消息
-             * @default 操作成功
-             */
-            message: string;
-            /**
-             * Timestamp
-             * @description 响应时间戳
-             */
-            timestamp?: string;
-        };
-        /**
          * ApiResponse[ReportResponse]
          * @example {
          *       "code": 200,
@@ -4237,6 +4237,50 @@ export type components = {
             size: number;
             /** Team Ids */
             team_ids?: number[];
+        };
+        /**
+         * CreateUserRequest
+         * @description 由超级管理员创建普通用户。
+         */
+        CreateUserRequest: {
+            /**
+             * Confirm Password
+             * @description 确认密码
+             */
+            confirm_password: string;
+            /**
+             * Email
+             * Format: email
+             * @description 邮箱地址
+             */
+            email: string;
+            /**
+             * Full Name
+             * @description 姓名
+             */
+            full_name: string;
+            /**
+             * Password
+             * @description 密码
+             */
+            password: string;
+            /**
+             * Phone
+             * @description 手机号
+             */
+            phone?: string | null;
+            /**
+             * Username
+             * @description 用户名
+             */
+            username: string;
+        };
+        /** CreateUserResult */
+        CreateUserResult: {
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
         };
         /**
          * DashboardOverview
@@ -5447,10 +5491,6 @@ export type components = {
         RefreshTokenResult: {
             tokens: components["schemas"]["TokenResponse"];
         };
-        /** RegisterResult */
-        RegisterResult: {
-            user: components["schemas"]["UserResponse"];
-        };
         /**
          * ReportCreate
          * @description 创建报告模型
@@ -6529,43 +6569,6 @@ export type components = {
             username: string;
         };
         /**
-         * UserRegister
-         * @description 用户注册请求模型
-         */
-        UserRegister: {
-            /**
-             * Confirm Password
-             * @description 确认密码
-             */
-            confirm_password: string;
-            /**
-             * Email
-             * Format: email
-             * @description 邮箱地址
-             */
-            email: string;
-            /**
-             * Full Name
-             * @description 姓名
-             */
-            full_name: string;
-            /**
-             * Password
-             * @description 密码
-             */
-            password: string;
-            /**
-             * Phone
-             * @description 手机号
-             */
-            phone?: string | null;
-            /**
-             * Username
-             * @description 用户名
-             */
-            username: string;
-        };
-        /**
          * UserResponse
          * @description 用户信息响应模型
          */
@@ -6747,6 +6750,7 @@ export type ApiResponse_BatchExamTypeResult_ = components['schemas']['ApiRespons
 export type ApiResponse_ClearedErrorsResult_ = components['schemas']['ApiResponse_ClearedErrorsResult_'];
 export type ApiResponse_ComponentHealthResponse_ = components['schemas']['ApiResponse_ComponentHealthResponse_'];
 export type ApiResponse_ComponentTestResult_ = components['schemas']['ApiResponse_ComponentTestResult_'];
+export type ApiResponse_CreateUserResult_ = components['schemas']['ApiResponse_CreateUserResult_'];
 export type ApiResponse_DashboardOverview_ = components['schemas']['ApiResponse_DashboardOverview_'];
 export type ApiResponse_DetailedHealthResponse_ = components['schemas']['ApiResponse_DetailedHealthResponse_'];
 export type ApiResponse_DownloadUrlResult_ = components['schemas']['ApiResponse_DownloadUrlResult_'];
@@ -6789,7 +6793,6 @@ export type ApiResponse_PaginatedData_UploadRecordResult__ = components['schemas
 export type ApiResponse_PatientResponse_ = components['schemas']['ApiResponse_PatientResponse_'];
 export type ApiResponse_ProbeStatusResult_ = components['schemas']['ApiResponse_ProbeStatusResult_'];
 export type ApiResponse_RefreshTokenResult_ = components['schemas']['ApiResponse_RefreshTokenResult_'];
-export type ApiResponse_RegisterResult_ = components['schemas']['ApiResponse_RegisterResult_'];
 export type ApiResponse_ReportResponse_ = components['schemas']['ApiResponse_ReportResponse_'];
 export type ApiResponse_SystemHealthResponse_ = components['schemas']['ApiResponse_SystemHealthResponse_'];
 export type ApiResponse_SystemStatsResponse_ = components['schemas']['ApiResponse_SystemStatsResponse_'];
@@ -6830,6 +6833,8 @@ export type CreateImageImportBatchRequest = components['schemas']['CreateImageIm
 export type CreateImageImportSessionsRequest = components['schemas']['CreateImageImportSessionsRequest'];
 export type CreateModelRequest = components['schemas']['CreateModelRequest'];
 export type CreateUploadSessionRequest = components['schemas']['CreateUploadSessionRequest'];
+export type CreateUserRequest = components['schemas']['CreateUserRequest'];
+export type CreateUserResult = components['schemas']['CreateUserResult'];
 export type DashboardOverview = components['schemas']['DashboardOverview'];
 export type DetailedHealthResponse = components['schemas']['DetailedHealthResponse'];
 export type DirectoryUser = components['schemas']['DirectoryUser'];
@@ -6900,7 +6905,6 @@ export type PresignedPartResult = components['schemas']['PresignedPartResult'];
 export type ProbeStatusResult = components['schemas']['ProbeStatusResult'];
 export type RecentError = components['schemas']['RecentError'];
 export type RefreshTokenResult = components['schemas']['RefreshTokenResult'];
-export type RegisterResult = components['schemas']['RegisterResult'];
 export type ReportCreate = components['schemas']['ReportCreate'];
 export type ReportResponse = components['schemas']['ReportResponse'];
 export type ReportSummary = components['schemas']['ReportSummary'];
@@ -6973,7 +6977,6 @@ export type UploadSessionResult = components['schemas']['UploadSessionResult'];
 export type UploadStatusResult = components['schemas']['UploadStatusResult'];
 export type UserDirectoryResult = components['schemas']['UserDirectoryResult'];
 export type UserLogin = components['schemas']['UserLogin'];
-export type UserRegister = components['schemas']['UserRegister'];
 export type UserResponse = components['schemas']['UserResponse'];
 export type UserUpdate = components['schemas']['UserUpdate'];
 export type $defs = Record<string, never>;
@@ -7918,120 +7921,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_RefreshTokenResult_"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Bad Gateway */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    register: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserRegister"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponse_RegisterResult_"];
                 };
             };
             /** @description Bad Request */
@@ -15182,6 +15071,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_TeamSummary_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_CreateUserResult_"];
                 };
             };
             /** @description Bad Request */

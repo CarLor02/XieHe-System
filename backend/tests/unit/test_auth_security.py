@@ -8,7 +8,10 @@ from typing import Any
 
 import pytest
 
-from app.contexts.access_control.application import AuthenticationService
+from app.contexts.access_control.application import (
+    AuthenticationService,
+    UserManagementService,
+)
 from app.contexts.access_control.domain import AuthenticatedIdentity
 from app.contexts.access_control.infrastructure import security as security_module
 from app.contexts.access_control.infrastructure.security import (
@@ -19,7 +22,9 @@ from app.contexts.access_control.infrastructure.security import (
     verify_password,
     verify_password_async,
 )
-from app.contexts.access_control.interface.http.v1.schemas.auth import UserRegister
+from app.contexts.access_control.interface.http.v1.schemas.users import (
+    CreateUserRequest,
+)
 from app.shared.redis import RedisStateUnavailable
 
 
@@ -155,7 +160,7 @@ def auth_service(
     return AuthenticationService(repository, FakePasswordHasher(), token_manager)
 
 
-def test_register_phone_is_optional_and_nullable() -> None:
+def test_create_user_phone_is_optional_and_nullable() -> None:
     payload = {
         "username": "doctor",
         "email": "doctor@example.com",
@@ -163,9 +168,9 @@ def test_register_phone_is_optional_and_nullable() -> None:
         "confirm_password": "secret123",
         "full_name": "张三",
     }
-    assert UserRegister.model_fields["phone"].is_required() is False
-    assert UserRegister(**payload).phone is None
-    assert UserRegister(**{**payload, "phone": None}).phone is None
+    assert CreateUserRequest.model_fields["phone"].is_required() is False
+    assert CreateUserRequest(**payload).phone is None
+    assert CreateUserRequest(**{**payload, "phone": None}).phone is None
 
 
 @pytest.mark.asyncio
@@ -173,11 +178,12 @@ def test_register_phone_is_optional_and_nullable() -> None:
     ("phone", "expected"),
     [(None, None), ("", None), ("   ", None), ("13800138000", "13800138000")],
 )
-async def test_register_normalizes_empty_phone(
+async def test_create_user_normalizes_empty_phone(
     phone: str | None, expected: str | None
 ) -> None:
-    repository = MemoryIdentityRepository()
-    await auth_service(repository, CaptureTokenManager()).register(
+    repository = MemoryIdentityRepository(identity(is_superuser=True))
+    await UserManagementService(repository, FakePasswordHasher()).create_user(
+        principal={"id": 7, "is_superuser": True},  # type: ignore[typeddict-item]
         username="newdoctor",
         email="newdoctor@example.com",
         password="secret123",

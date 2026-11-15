@@ -13,6 +13,7 @@ import { createPatientApi } from '../src/api/patientApi';
 import { createReportApi } from '../src/api/reportApi';
 import { createSystemApi } from '../src/api/systemApi';
 import { createTeamApi } from '../src/api/teamApi';
+import { createUserManagementApi } from '../src/api/userManagementApi';
 
 let server: Server;
 let sdk: XieheApiSdk;
@@ -269,6 +270,7 @@ describe('shared API declarations over the published SDK', () => {
       createReportApi,
       createSystemApi,
       createTeamApi,
+      createUserManagementApi,
     ])
       create(http);
     expect(declared.length).toBeGreaterThan(60);

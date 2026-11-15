@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from app.contexts.access_control.application.dto import UserProfile
+from app.contexts.access_control.application.dto import DirectoryUserData, UserProfile
 from app.contexts.access_control.domain import AuthenticatedIdentity
 
 
@@ -39,4 +39,4 @@ class IdentityRepository(Protocol):
 
     def mark_avatar_deleted(self, user_id: int) -> UserProfile | None: ...
 
-    def list_users(self) -> list[dict[str, Any]]: ...
+    def list_users(self) -> list[DirectoryUserData]: ...

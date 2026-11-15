@@ -36,7 +36,7 @@ frontend/
 │   ├── page.tsx                # 根页面（重定向）
 │   ├── providers.tsx           # 全局 Provider（React Query、Redux 等）
 │   ├── globals.css             # 全局样式
-│   ├── auth/                   # 登录 / 注册页面
+│   ├── auth/                   # 登录页面
 │   ├── dashboard/              # 仪表板
 │   ├── patients/               # 患者管理
 │   ├── imaging/                # 影像查看与 AI 分析（核心功能）

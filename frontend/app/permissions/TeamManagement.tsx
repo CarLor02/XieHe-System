@@ -1417,7 +1417,7 @@ export default function TeamManagement() {
                       disabled={invitingMember}
                     />
                     <p className="mt-1 text-xs text-gray-500">
-                      如果该邮箱已注册，用户将直接收到邀请；否则需要先注册账号
+                      请使用对方系统账号绑定的邮箱
                     </p>
                   </div>
 

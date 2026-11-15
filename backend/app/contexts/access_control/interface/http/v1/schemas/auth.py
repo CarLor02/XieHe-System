@@ -1,6 +1,6 @@
 """认证 HTTP v1 schema。"""
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 
 
 class UserLogin(BaseModel):
@@ -9,19 +9,6 @@ class UserLogin(BaseModel):
     username: str = Field(..., min_length=3, max_length=50, description="用户名或邮箱")
     password: str = Field(..., min_length=6, max_length=128, description="密码")
     remember_me: bool = Field(default=False, description="记住我")
-
-
-class UserRegister(BaseModel):
-    """用户注册请求模型"""
-
-    username: str = Field(..., min_length=3, max_length=50, description="用户名")
-    email: EmailStr = Field(..., description="邮箱地址")
-    password: str = Field(..., min_length=6, max_length=128, description="密码")
-    confirm_password: str = Field(
-        ..., min_length=6, max_length=128, description="确认密码"
-    )
-    full_name: str = Field(..., min_length=2, max_length=100, description="姓名")
-    phone: str | None = Field(None, max_length=20, description="手机号")
 
 
 class TokenRefresh(BaseModel):
@@ -133,23 +120,5 @@ class LoginResult(TokenResponse):
     user: UserResponse
 
 
-class RegisterResult(BaseModel):
-    user: UserResponse
-
-
 class RefreshTokenResult(BaseModel):
     tokens: TokenResponse
-
-
-class DirectoryUser(BaseModel):
-    id: int
-    username: str
-    email: str
-    full_name: str
-    is_active: bool
-    created_at: str
-    updated_at: str
-
-
-class UserDirectoryResult(BaseModel):
-    users: list[DirectoryUser]
