@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import { Button } from '@/components/ui/SimpleButton';
 import { useUserDirectory } from '../application/useUserDirectory';
@@ -9,9 +11,8 @@ export default function UserManagement() {
   const [notice, setNotice] = useState('');
 
   return (
-    <section className="mx-auto max-w-6xl">
-      <header className="mb-6 flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">用户管理</h1>
+    <section aria-label="用户管理">
+      <div className="mb-4 flex justify-end">
         <Button
           onClick={() => {
             setNotice('');
@@ -21,7 +22,7 @@ export default function UserManagement() {
           <i aria-hidden="true" className="ri-user-add-line mr-2" />
           新增用户
         </Button>
-      </header>
+      </div>
       {notice && (
         <p role="status" className="mb-4 text-sm text-green-700">
           {notice}

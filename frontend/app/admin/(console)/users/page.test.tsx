@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type * as api from '@/services/userManagement/userManagementApi';
 
 let Sidebar: typeof import('@/components/Sidebar').default;
+let AdminConsoleLayout: typeof import('../layout').default;
 let AdminUsersPage: typeof import('./page').default;
 const mockUseUser =
   jest.fn<
@@ -42,6 +43,7 @@ function setViewer(isAuthenticated: boolean, isSuperuser: boolean) {
 
 beforeAll(async () => {
   ({ default: Sidebar } = await import('@/components/Sidebar'));
+  ({ default: AdminConsoleLayout } = await import('../layout'));
   ({ default: AdminUsersPage } = await import('./page'));
 });
 
@@ -59,7 +61,9 @@ it.each([
     render(
       <>
         <Sidebar />
-        <AdminUsersPage />
+        <AdminConsoleLayout>
+          <AdminUsersPage />
+        </AdminConsoleLayout>
       </>
     );
     expect(screen.queryByRole('link', { name: '管理后台' })).toBeNull();
@@ -88,12 +92,24 @@ it('lets a superuser create an ordinary account and see it in the directory', as
   render(
     <>
       <Sidebar />
-      <AdminUsersPage />
+      <AdminConsoleLayout>
+        <AdminUsersPage />
+      </AdminConsoleLayout>
     </>
   );
   expect(
     screen.getByRole('link', { name: '管理后台' }).getAttribute('href')
-  ).toBe('/admin/users');
+  ).toBe('/admin');
+  expect(
+    screen.getByRole('heading', { level: 1, name: '管理后台' })
+  ).toBeTruthy();
+  const tabs = within(
+    screen.getByRole('navigation', { name: '管理后台标签页' })
+  );
+  const firstTab = tabs.getAllByRole('link')[0];
+  expect(firstTab.textContent).toBe('用户管理');
+  expect(firstTab.getAttribute('href')).toBe('/admin/users');
+  expect(firstTab.getAttribute('aria-current')).toBe('page');
   await screen.findByText('暂无用户');
   fireEvent.click(screen.getByRole('button', { name: '新增用户' }));
   const dialog = within(screen.getByRole('dialog', { name: '新增用户' }));

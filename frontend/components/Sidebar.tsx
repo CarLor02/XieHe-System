@@ -13,7 +13,7 @@ const navigation = [
   { name: '同步数据', href: '/sync', icon: 'ri-refresh-line', tooltip: '从本地设备同步DICOM影像数据' },
   { name: '模型中心', href: '/model-center', icon: 'ri-cpu-line', tooltip: 'AI模型管理和配置', adminOnly: true },
   { name: '权限管理', href: '/permissions', icon: 'ri-shield-user-line', tooltip: '用户权限和角色管理' },
-  { name: '管理后台', href: '/admin/users', icon: 'ri-admin-line', tooltip: '用户管理', adminOnly: true },
+  { name: '管理后台', href: '/admin', icon: 'ri-admin-line', tooltip: '管理后台', adminOnly: true, matchChildren: true },
 ];
 
 interface SidebarProps {
@@ -44,7 +44,7 @@ export default function Sidebar({ className = '', onNavigate }: SidebarProps) {
             return null;
           }
 
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || (item.matchChildren && pathname.startsWith(item.href + '/'));
           return (
             <Tooltip key={item.name} content={item.tooltip} position="right" delay={300}>
               <Link
