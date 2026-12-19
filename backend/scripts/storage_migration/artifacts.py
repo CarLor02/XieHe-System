@@ -65,7 +65,13 @@ class Manifest(Document):
 
 
 TableName = Literal[
-    "image_files", "image_file_derivatives", "users", "image_upload_sessions"
+    "image_files",
+    "image_file_derivatives",
+    "users",
+    "image_upload_sessions",
+    "image_file_content_history",
+    "avatar_content_history",
+    "avatar_upload_sessions",
 ]
 
 

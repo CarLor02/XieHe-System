@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.engine import Engine
@@ -76,6 +77,20 @@ class Planner:
             raise MigrationError(
                 f"database ETag does not match MinIO: image_files/{row.id}"
             )
+        self.change(row, storage_etag=evidence.destination.etag)
+
+    def history(self, row: Record) -> None:
+        values = row.values
+        if values["purged_at"] is not None:
+            return
+        evidence = self.object(row, values["storage_bucket"], values["object_key"])
+        if evidence is None:
+            return
+        if "file_size" in values and values["file_size"] != evidence.source.size:
+            raise MigrationError(f"historical size differs: {row.table}/{row.id}")
+        old = normalize_storage_etag(values["storage_etag"])
+        if old is not None and old != evidence.source.etag:
+            raise MigrationError(f"historical ETag differs: {row.table}/{row.id}")
         self.change(row, storage_etag=evidence.destination.etag)
 
     def avatar(self, row: Record) -> None:
@@ -184,6 +199,16 @@ def plan(engine: Engine, manifest: Manifest, clients: Connections) -> Plan:
             builder.avatar(record)
         elif record.table == "image_file_derivatives":
             builder.derivative(record)
+        elif record.table in {"image_file_content_history", "avatar_content_history"}:
+            builder.history(record)
+        elif record.table == "avatar_upload_sessions":
+            values = record.values
+            if (
+                not values["completed_at"]
+                and not values["cancelled_at"]
+                and datetime.fromisoformat(values["expires_at"]) > datetime.now()
+            ):
+                raise MigrationError(f"unfinished avatar upload session: {record.id}")
         elif record.values["status"] in {"INITIALIZING", "READY", "COMPLETING"}:
             raise MigrationError(f"unfinished upload session: {record.id}")
     verify(clients, manifest)

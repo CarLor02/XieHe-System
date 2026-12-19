@@ -37,6 +37,15 @@ def engine():
             id INTEGER PRIMARY KEY, avatar_storage_bucket VARCHAR(128), avatar_object_key VARCHAR(500),
             avatar_storage_etag VARCHAR(128), avatar_deleted_at DATETIME, is_deleted BOOLEAN,
             updated_at DATETIME, display_name TEXT)""",
+        """CREATE TABLE image_file_content_history (
+            id INTEGER PRIMARY KEY, image_file_id INTEGER, storage_bucket TEXT, object_key TEXT,
+            storage_etag TEXT, file_size INTEGER, purged_at DATETIME)""",
+        """CREATE TABLE avatar_content_history (
+            id INTEGER PRIMARY KEY, user_id INTEGER, storage_bucket TEXT, object_key TEXT,
+            storage_etag TEXT, purged_at DATETIME)""",
+        """CREATE TABLE avatar_upload_sessions (
+            id INTEGER PRIMARY KEY, user_id INTEGER, storage_bucket TEXT, object_key TEXT,
+            completed_at DATETIME, cancelled_at DATETIME, expires_at DATETIME)""",
         """CREATE TABLE image_upload_sessions (
             id INTEGER PRIMARY KEY, image_file_id INTEGER, status VARCHAR(32),
             storage_bucket VARCHAR(128), object_key VARCHAR(500), storage_etag VARCHAR(128),
@@ -307,3 +316,48 @@ def test_missing_minio_object_prevents_rollback(engine):
             preflight=lambda: check_storage(connections, document, reverse=True),
         )
     assert read(engine) == before
+
+
+def test_history_must_be_verified_and_migrates_with_rollback(engine):
+    _, connections, source, _, manifest = fixture_plan(engine)
+    with engine.begin() as conn:
+        schema = tables(conn)
+        conn.execute(
+            insert(schema["avatar_content_history"]).values(
+                id=1, user_id=7, storage_bucket="avatars", object_key="prior.jpg"
+            )
+        )
+        conn.execute(
+            insert(schema["image_file_content_history"]).values(
+                id=2,
+                image_file_id=10,
+                storage_bucket="images",
+                object_key="prior.jpg",
+                file_size=3,
+            )
+        )
+    with pytest.raises(MigrationError, match="absent from manifest"):
+        plan(engine, manifest, connections)
+    for bucket in ("images", "avatars"):
+        source.seed(bucket, "prior.jpg", b"old", multipart=True)
+    manifest = migrate(connections, None, 1, False, lambda *_: None)
+    document = plan(engine, manifest, connections)
+    assert {"image_file_content_history", "avatar_content_history"} <= {
+        c.table for c in document.changes
+    }
+    mutate(engine, document, reverse=False, preflight=lambda: None)
+    assert read(engine) == after_snapshot(document)
+    mutate(engine, document, reverse=True, preflight=lambda: None)
+    assert read(engine) == document.snapshot
+
+
+def test_avatar_upload_prevents_cutover(engine):
+    _, connections, _, _, manifest = fixture_plan(engine)
+    with engine.begin() as conn:
+        conn.execute(
+            insert(tables(conn)["avatar_upload_sessions"]).values(
+                id=1, expires_at=datetime(2099, 1, 1)
+            )
+        )
+    with pytest.raises(MigrationError, match="unfinished avatar"):
+        plan(engine, manifest, connections)

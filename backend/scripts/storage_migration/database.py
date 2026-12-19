@@ -50,6 +50,29 @@ COLUMNS: dict[TableName, tuple[str, ...]] = {
         "is_deleted",
         "updated_at",
     ),
+    "image_file_content_history": (
+        "image_file_id",
+        "storage_bucket",
+        "object_key",
+        "storage_etag",
+        "file_size",
+        "purged_at",
+    ),
+    "avatar_content_history": (
+        "user_id",
+        "storage_bucket",
+        "object_key",
+        "storage_etag",
+        "purged_at",
+    ),
+    "avatar_upload_sessions": (
+        "user_id",
+        "storage_bucket",
+        "object_key",
+        "completed_at",
+        "cancelled_at",
+        "expires_at",
+    ),
     "image_upload_sessions": (
         "image_file_id",
         "status",
@@ -65,6 +88,9 @@ WRITABLE: dict[TableName, set[str]] = {
     "users": {"avatar_storage_etag"},
     # Completed upload ETags are historical evidence, not the current object version.
     "image_upload_sessions": set(),
+    "avatar_upload_sessions": set(),
+    "image_file_content_history": {"storage_etag"},
+    "avatar_content_history": {"storage_etag"},
 }
 
 
@@ -220,7 +246,8 @@ def update_record(
         if before[name] != after[name]
     }
     # Preserve business timestamps even on installations with MySQL ON UPDATE.
-    writes["updated_at"] = sql_values(table, before)["updated_at"]
+    if "updated_at" in before:
+        writes["updated_at"] = sql_values(table, before)["updated_at"]
     if connection.execute(statement.values(**writes)).rowcount != 1:
         raise MigrationError(f"concurrent update rejected: {change.table}/{change.id}")
 
