@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import cast
 
 from sqlalchemy import or_
@@ -21,6 +22,8 @@ from app.contexts.teams.application import TeamAccessService
 from app.contexts.teams.infrastructure import SqlAlchemyTeamAccessRepository
 
 from .access_scope import apply_image_access_scope
+from .annotation_models import ImageAnnotationRevision
+from .content_history import ImageFileContentHistory
 from .image_file_models import ImageFile
 from .image_query_repository import image_summary
 from .mysql_lock_errors import commit_with_lock_translation
@@ -49,6 +52,41 @@ class SqlAlchemyImageFileRepository:
         if for_update:
             query = query.populate_existing().with_for_update()
         return cast(ImageFileRecord | None, query.first())
+
+    def archive_content(
+        self,
+        image: ImageFileRecord,
+        *,
+        replaced_at: datetime,
+        replaced_by: int | None,
+        purge_after: datetime,
+    ) -> None:
+        version = int(image.annotation_version or 0)
+        # 老数据可能只有当前 JSON，没有对应的标注修订。只在缺失时额外保存快照。
+        revision = (
+            self._session.query(ImageAnnotationRevision.id)
+            .filter_by(image_file_id=image.id, version=version)
+            .first()
+        )
+        self._session.add(
+            ImageFileContentHistory(
+                image_file_id=image.id,
+                storage_bucket=image.storage_bucket,
+                object_key=image.object_key,
+                storage_etag=image.storage_etag,
+                file_size=image.file_size,
+                file_hash=image.file_hash,
+                original_filename=image.original_filename,
+                file_type=image.file_type.value,
+                mime_type=image.mime_type,
+                annotation_version=version,
+                legacy_annotation=image.annotation if revision is None else None,
+                uploaded_at=image.uploaded_at,
+                replaced_at=replaced_at,
+                replaced_by=replaced_by,
+                purge_after=purge_after,
+            )
+        )
 
     def get_detail(self, image: ImageFileRecord) -> ImageDetail:
         patient = (

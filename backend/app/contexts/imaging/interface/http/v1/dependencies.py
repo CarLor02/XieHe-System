@@ -128,6 +128,7 @@ def get_image_file_command_service(
         annotation,
         StorageServiceObjectStorage(),
         build_thumbnail_scheduling_service(db),
+        retention_days=settings.OBJECT_RETENTION_DAYS,
     )
 
 

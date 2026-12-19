@@ -10,6 +10,7 @@ from app.contexts.imaging.application.dto import (
     ImageDetail,
     ImageSummary,
     ObjectWriteResult,
+    StoredObject,
 )
 from app.contexts.imaging.domain import (
     ImageAccessActor,
@@ -101,6 +102,9 @@ class FakeRepository:
     ) -> ImageFile | None:
         return self.image if image_file_id == self.image.id else None
 
+    def archive_content(self, image: ImageFile, **kwargs: Any) -> None:
+        self.archived_key = image.object_key
+
     def get_detail(self, image: ImageFile) -> ImageDetail:
         return image_detail(image)
 
@@ -122,6 +126,8 @@ class FakeVisibility:
         self,
         image_file_id: int,
         actor: ImageAccessActor,
+        *,
+        for_update: bool = False,
     ) -> ImageFile | None:
         return self.image if image_file_id == self.image.id else None
 
@@ -147,6 +153,9 @@ class FakeAnnotationService:
 class FakeStorage:
     def __init__(self) -> None:
         self.put_calls: list[dict[str, object]] = []
+
+    async def stat_object(self, **kwargs: Any) -> StoredObject:
+        return StoredObject(size=len(b"edited-image"), etag="new-etag", metadata={})
 
     async def put_object(self, **kwargs: Any) -> ObjectWriteResult:
         self.put_calls.append(kwargs)
@@ -181,6 +190,7 @@ async def test_replace_image_content_keeps_id_and_clears_annotations() -> None:
         annotation,
         storage,
         thumbnails,  # type: ignore[arg-type]
+        retention_days=45,
     )
 
     result = await service.replace_content(
@@ -197,7 +207,9 @@ async def test_replace_image_content_keeps_id_and_clears_annotations() -> None:
 
     detail = result.image
     assert detail.summary.id == 301
-    assert detail.summary.object_key == "file-301/original.png"
+    assert repository.archived_key == "file-301/original.png"
+    assert detail.summary.object_key != repository.archived_key
+    assert "edited" not in detail.summary.object_key
     assert detail.summary.file_size == len(uploaded_bytes)
     assert detail.summary.storage_etag == "new-etag"
     # Legacy filesystem metadata is retained but no longer drives card previews.
@@ -214,7 +226,7 @@ async def test_replace_image_content_keeps_id_and_clears_annotations() -> None:
     assert storage.put_calls == [
         {
             "bucket": "medical-image-files",
-            "object_key": "file-301/original.png",
+            "object_key": detail.summary.object_key,
             "data": uploaded_bytes,
             "content_type": "image/png",
         }

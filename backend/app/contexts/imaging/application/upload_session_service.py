@@ -92,7 +92,7 @@ class ImageUploadSessionService:
 
         session_id = uuid.uuid4().hex
         file_uuid = str(uuid.uuid4())
-        object_key = build_storage_object_key(file_uuid, spec.filename)
+        object_key = build_storage_object_key(file_uuid, uuid.uuid4(), spec.filename)
         session, previous = self._repository.create_replacing_active(
             ImageUploadSessionDraft(
                 session_id=session_id,

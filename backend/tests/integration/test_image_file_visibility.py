@@ -22,6 +22,7 @@ from app.contexts.imaging.domain import ImageFileStatusEnum, ImageFileTypeEnum
 from app.contexts.imaging.infrastructure.persistence import (
     ImageAnnotationRevision,
     ImageFile,
+    ImageFileContentHistory,
     ImageFileTeamVisibility,
 )
 from app.contexts.imaging.infrastructure.persistence.repositories import (
@@ -67,6 +68,7 @@ from app.contexts.teams.infrastructure.persistence import (
     TeamMembershipStatus,
 )
 from app.shared.storage import storage_service_client
+from app.shared.storage.models import StorageObjectStat
 
 pytestmark = pytest.mark.database
 
@@ -182,6 +184,15 @@ def make_image(
         uploaded_at=datetime(2026, 1, image_id),
         is_deleted=is_deleted,
     )
+
+
+def stat_uploaded(content: bytes, etag: str):
+    async def stat(*, bucket: str, object_key: str) -> StorageObjectStat:
+        return StorageObjectStat(
+            bucket, object_key, len(content), etag, "image/png", {}
+        )
+
+    return stat
 
 
 class FakeUploadFile:
@@ -592,6 +603,11 @@ async def test_team_admin_can_replace_visible_team_member_image(
 
     monkeypatch.setattr(storage_service_client, "put_object", fake_put_object)
 
+    monkeypatch.setattr(
+        storage_service_client,
+        "stat_object",
+        stat_uploaded(b"team-admin-edited", "team-admin-etag"),
+    )
     result = await replace_image_file_content(
         2,
         file=FakeUploadFile(content=b"team-admin-edited"),
@@ -605,7 +621,11 @@ async def test_team_admin_can_replace_visible_team_member_image(
     assert data["id"] == 2
     assert data["storage_etag"] == "team-admin-etag"
     assert db_session.get(ImageFile, 2).file_size == len(b"team-admin-edited")
-    assert put_calls[0]["object_key"] == "member.png"
+    assert put_calls[0]["object_key"] == data["object_key"] != "member.png"
+    old = db_session.query(ImageFileContentHistory).one()
+    assert old.object_key == "member.png"
+    assert old.image_file_id == 2 and old.replaced_by == 10
+    assert old.annotation_version + 1 == db_session.get(ImageFile, 2).annotation_version
 
 
 @pytest.mark.asyncio
@@ -624,6 +644,11 @@ async def test_system_admin_can_replace_any_image(
 
     monkeypatch.setattr(storage_service_client, "put_object", fake_put_object)
 
+    monkeypatch.setattr(
+        storage_service_client,
+        "stat_object",
+        stat_uploaded(b"system-admin-edited", "system-admin-etag"),
+    )
     result = await replace_image_file_content(
         4,
         file=FakeUploadFile(content=b"system-admin-edited"),

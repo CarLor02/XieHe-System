@@ -1,6 +1,7 @@
 """影像内容与元数据写操作用例。"""
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from uuid import uuid4
 
 from app.contexts.imaging.application.dto import (
     BatchExamTypeMutationResult,
@@ -12,6 +13,8 @@ from app.contexts.imaging.application.dto import (
 from app.contexts.imaging.application.errors import (
     ImageAccessDeniedError,
     InvalidImageOperationError,
+    ObjectStorageObjectNotFoundError,
+    ObjectStorageUnavailableError,
 )
 from app.contexts.imaging.domain import (
     AnnotationMutationReason,
@@ -21,8 +24,10 @@ from app.contexts.imaging.domain import (
     ImageFileStatusEnum,
     ImageFileTypeEnum,
     build_renamed_filename,
+    build_storage_object_key,
     determine_image_file_type,
     normalize_exam_type,
+    normalize_storage_etag,
     validate_replacement_file,
 )
 
@@ -41,12 +46,15 @@ class ImageFileCommandService:
         annotation_service: AnnotationApplicationService,
         storage: ObjectStorage,
         thumbnails: ThumbnailSchedulingService,
+        *,
+        retention_days: int,
     ) -> None:
         self._repository = repository
         self._visibility = visibility
         self._annotation_service = annotation_service
         self._storage = storage
         self._thumbnails = thumbnails
+        self._retention = timedelta(days=retention_days)
 
     def delete(self, image_file_id: int, actor: ImageAccessActor) -> int:
         image = self._repository.get_active(image_file_id)
@@ -183,9 +191,10 @@ class ImageFileCommandService:
         if not replacement.content:
             raise InvalidImageOperationError("替换文件不能为空")
         bucket = str(image.storage_bucket)
-        object_key = str(image.object_key)
-        # 对象覆盖不可回滚且不能因数据库锁竞争重复执行，先结束权限检查产生的
-        # 只读事务，再将数据库更新隔离为可重试阶段。
+        previous_key = str(image.object_key)
+        version = int(image.annotation_version or 0)
+        object_key = build_storage_object_key(image.file_uuid, uuid4(), filename)
+        # 上传不持有数据库锁。只重试引用切换，不能重复创建对象。
         self._repository.rollback()
         try:
             upload = await self._storage.put_object(
@@ -194,6 +203,19 @@ class ImageFileCommandService:
                 data=replacement.content,
                 content_type=content_type,
             )
+            try:
+                stored = await self._storage.stat_object(
+                    bucket=bucket, object_key=object_key
+                )
+            except ObjectStorageObjectNotFoundError as exc:
+                raise ObjectStorageUnavailableError("新影像未写入") from exc
+            etag = normalize_storage_etag(stored.etag)
+            if (
+                not etag
+                or etag != normalize_storage_etag(upload.etag)
+                or stored.size != len(replacement.content)
+            ):
+                raise ObjectStorageUnavailableError("新影像校验失败")
             uploaded_at = datetime.now()
             image, thumbnail_event = await run_with_persistence_retry(
                 lambda: self._persist_replacement(
@@ -202,7 +224,11 @@ class ImageFileCommandService:
                     replacement=replacement,
                     filename=filename,
                     content_type=content_type,
-                    source_etag=upload.etag,
+                    source_etag=etag,
+                    bucket=bucket,
+                    previous_key=previous_key,
+                    version=version,
+                    object_key=object_key,
                     uploaded_at=uploaded_at,
                 ),
                 rollback=self._repository.rollback,
@@ -222,12 +248,33 @@ class ImageFileCommandService:
         replacement: ImageContentReplacement,
         filename: str,
         content_type: str,
-        source_etag: str | None,
+        source_etag: str,
+        bucket: str,
+        previous_key: str,
+        version: int,
+        object_key: str,
         uploaded_at: datetime,
     ) -> tuple[ImageFileRecord, ThumbnailTaskEvent | None]:
-        image = self._repository.get_active(image_file_id, for_update=True)
+        image = self._visibility.get_visible_image(
+            image_file_id, actor, for_update=True
+        )
         if image is None:
             raise ImageFileNotFoundError
+        if (
+            image.storage_bucket != bucket
+            or image.object_key != previous_key
+            or int(image.annotation_version or 0) != version
+        ):
+            raise InvalidImageOperationError(
+                "影像或标注已变化，请刷新后重新编辑", status_code=409
+            )
+        self._repository.archive_content(
+            image,
+            replaced_at=uploaded_at,
+            replaced_by=actor.user_id,
+            purge_after=uploaded_at + self._retention,
+        )
+        image.object_key = object_key
         image.original_filename = filename
         image.file_type = ImageFileTypeEnum(determine_image_file_type(filename))
         image.mime_type = content_type

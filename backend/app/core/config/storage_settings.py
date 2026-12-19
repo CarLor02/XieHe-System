@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import List
 
+from pydantic import Field
+
 from .base import BaseAppSettings
 
 
@@ -17,6 +19,7 @@ class StorageSettings(BaseAppSettings):
     STORAGE_PRESIGN_EXPIRES_SECONDS: int = 900
     STORAGE_MULTIPART_PART_SIZE: int = 8 * 1024 * 1024
     IMAGE_UPLOAD_COMPLETION_LEASE_SECONDS: int = 60
+    OBJECT_RETENTION_DAYS: int = Field(default=45, ge=1)
     IMAGE_FILE_BUCKET: str = "medical-image-files"
     USER_AVATAR_BUCKET: str = "medical-user-avatars"
 
