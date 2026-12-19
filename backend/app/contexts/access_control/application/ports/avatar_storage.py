@@ -28,4 +28,5 @@ class AvatarStorage(Protocol):
         object_key: str,
         upload_id: str,
         parts: list[dict[str, Any]],
-    ) -> str | None: ...
+        expected_size: int,
+    ) -> str: ...

@@ -35,7 +35,7 @@ services:
       mc mb --ignore-existing local/medical-image-files &&
       mc mb --ignore-existing local/medical-user-avatars &&
       mc anonymous set none local/medical-image-files &&
-      mc anonymous set download local/medical-user-avatars
+      mc anonymous set none local/medical-user-avatars
       "
     networks:
       - medical_network

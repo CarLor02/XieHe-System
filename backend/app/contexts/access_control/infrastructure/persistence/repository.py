@@ -119,29 +119,6 @@ class SqlAlchemyIdentityRepository:
             is not None
         )
 
-    def save_avatar(
-        self, user_id: int, *, bucket: str, object_key: str, etag: str | None
-    ) -> UserProfile | None:
-        user = self._session.query(User).filter(User.id == user_id).first()
-        if not user:
-            return None
-        user.avatar_storage_bucket = bucket
-        user.avatar_object_key = object_key
-        user.avatar_storage_etag = etag
-        user.avatar_deleted_at = None
-        self._session.commit()
-        self._session.refresh(user)
-        return self._profile(user)
-
-    def mark_avatar_deleted(self, user_id: int) -> UserProfile | None:
-        user = self._session.query(User).filter(User.id == user_id).first()
-        if not user:
-            return None
-        user.avatar_deleted_at = datetime.now()
-        self._session.commit()
-        self._session.refresh(user)
-        return self._profile(user)
-
     def list_users(self) -> list[DirectoryUserData]:
         users = (
             self._session.query(User)

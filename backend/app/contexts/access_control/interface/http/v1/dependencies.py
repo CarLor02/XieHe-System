@@ -20,6 +20,9 @@ from app.contexts.access_control.infrastructure import (
     StorageServiceAvatarStorage,
     security_manager,
 )
+from app.contexts.access_control.infrastructure.persistence import (
+    SqlAlchemyAvatarRepository,
+)
 from app.core.system.exceptions import AuthenticationException, AuthorizationException
 from app.shared.database import get_db
 
@@ -48,10 +51,12 @@ def get_user_management_service(
     return UserManagementService(repository, BcryptPasswordHasher(security_manager))
 
 
-def get_profile_service(
-    repository: SqlAlchemyIdentityRepository = Depends(get_identity_repository),
-) -> ProfileService:
-    return ProfileService(repository, StorageServiceAvatarStorage())
+def get_profile_service(db: Session = Depends(get_db)) -> ProfileService:
+    return ProfileService(
+        SqlAlchemyIdentityRepository(db),
+        StorageServiceAvatarStorage(),
+        SqlAlchemyAvatarRepository(db),
+    )
 
 
 async def get_current_user(

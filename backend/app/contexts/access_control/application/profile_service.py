@@ -4,21 +4,28 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from datetime import datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from app.core.config import settings
 from app.core.system.exceptions import BusinessLogicException, ResourceNotFoundException
 
 from .dto import AccessPrincipal, AvatarUploadSession, UserProfile
 from .ports import AvatarStorage, IdentityRepository
+from .ports.avatar_repository import AvatarBinding, AvatarRepository
 
 
 class ProfileService:
     def __init__(
-        self, repository: IdentityRepository, avatar_storage: AvatarStorage
+        self,
+        repository: IdentityRepository,
+        avatar_storage: AvatarStorage,
+        avatars: AvatarRepository,
     ) -> None:
         self._repository = repository
         self._avatar_storage = avatar_storage
+        self._avatars = avatars
 
     async def get_profile(self, principal: AccessPrincipal) -> UserProfile:
         profile = self._required_profile(self._principal_id(principal))
@@ -44,11 +51,14 @@ class ProfileService:
         size: int,
         mime_type: str,
     ) -> AvatarUploadSession:
-        if mime_type not in {"image/jpeg", "image/png", "image/webp"}:
+        suffix = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(
+            mime_type
+        )
+        if not suffix:
             raise BusinessLogicException("不支持的头像文件类型")
         user_id = self._principal_id(principal)
         bucket = settings.USER_AVATAR_BUCKET
-        object_key = f"users/{user_id}/avatar"
+        object_key = f"users/{user_id}/avatars/{uuid4()}.{suffix}"
         part_size = settings.STORAGE_MULTIPART_PART_SIZE
         result = await self._avatar_storage.create_upload_session(
             bucket=bucket,
@@ -57,6 +67,17 @@ class ProfileService:
             metadata={"user-id": str(user_id), "original-filename": filename},
             part_count=max(1, math.ceil(size / part_size)),
             expires_in=settings.STORAGE_PRESIGN_EXPIRES_SECONDS,
+        )
+        self._avatars.register(
+            AvatarBinding(
+                user_id=user_id,
+                upload_id=str(result["upload_id"]),
+                bucket=bucket,
+                object_key=object_key,
+                expected_size=size,
+                expires_at=datetime.now()
+                + timedelta(seconds=settings.STORAGE_PRESIGN_EXPIRES_SECONDS),
+            )
         )
         return AvatarUploadSession(
             storage_bucket=bucket,
@@ -75,30 +96,29 @@ class ProfileService:
         parts: list[dict[str, Any]],
     ) -> UserProfile:
         user_id = self._principal_id(principal)
-        bucket = settings.USER_AVATAR_BUCKET
-        object_key = f"users/{user_id}/avatar"
-        etag = await self._avatar_storage.complete_upload(
-            bucket=bucket,
-            object_key=object_key,
-            upload_id=upload_id,
-            parts=parts,
-        )
-        profile = self._repository.save_avatar(
-            user_id, bucket=bucket, object_key=object_key, etag=etag
-        )
-        if not profile:
-            raise ResourceNotFoundException("用户", user_id)
-        return await self._with_avatar_url(profile)
+        binding = self._avatars.lookup(user_id, upload_id)
+        if not binding.completed:
+            etag = await self._avatar_storage.complete_upload(
+                bucket=binding.bucket,
+                object_key=binding.object_key,
+                upload_id=upload_id,
+                parts=parts,
+                expected_size=binding.expected_size,
+            )
+            self._avatars.publish(
+                binding,
+                etag,
+                purge_after=datetime.now()
+                + timedelta(days=settings.OBJECT_RETENTION_DAYS),
+            )
+        return await self._with_avatar_url(self._required_profile(user_id))
 
     async def delete_avatar(
         self, principal: AccessPrincipal
     ) -> tuple[UserProfile, bool]:
         user_id = self._principal_id(principal)
-        profile = self._required_profile(user_id)
-        deleted = bool(profile.avatar_storage_bucket and profile.avatar_object_key)
-        if deleted:
-            profile = self._repository.mark_avatar_deleted(user_id) or profile
-        return await self._with_avatar_url(profile), deleted
+        deleted = self._avatars.mark_deleted(user_id)
+        return self._required_profile(user_id), deleted
 
     async def _with_avatar_url(self, profile: UserProfile) -> UserProfile:
         if (
