@@ -324,7 +324,7 @@ class ImageUploadSessionService:
         except ObjectStorageObjectNotFoundError:
             if not upload.upload_id:
                 raise InvalidImageOperationError("上传会话缺少 multipart upload ID")
-            await self._storage.complete_multipart_upload(
+            completed = await self._storage.complete_multipart_upload(
                 bucket=upload.storage_bucket,
                 object_key=upload.object_key,
                 upload_id=upload.upload_id,
@@ -334,6 +334,10 @@ class ImageUploadSessionService:
                 bucket=upload.storage_bucket,
                 object_key=upload.object_key,
             )
+            if normalize_storage_etag(completed.etag) != normalize_storage_etag(
+                stored.etag
+            ):
+                raise InvalidImageOperationError("分片合并后的对象 ETag 不一致")
         self.validate_stored_object(upload, stored, completion.file_hash)
         return stored
 
@@ -417,6 +421,8 @@ class ImageUploadSessionService:
         stored: StoredObject,
         completion_hash: str | None,
     ) -> None:
+        if not normalize_storage_etag(stored.etag):
+            raise InvalidImageOperationError("对象缺少 ETag")
         if stored.size != session.expected_size:
             raise InvalidImageOperationError("对象大小校验失败")
         expected_hash = completion_hash or session.expected_hash

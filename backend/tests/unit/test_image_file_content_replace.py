@@ -241,3 +241,16 @@ async def test_replace_image_content_keeps_id_and_clears_annotations() -> None:
     assert repository.committed
     assert thumbnails.prepared == [image]
     assert len(thumbnails.published) == 1
+
+
+def test_original_key_is_specific_to_the_content_and_omits_the_filename():
+    from uuid import uuid4
+
+    from app.contexts.imaging.domain import build_storage_object_key
+
+    file_id = str(uuid4())
+    first = build_storage_object_key(file_id, uuid4(), "sensitive-name.PNG")
+    second = build_storage_object_key(file_id, uuid4(), "sensitive-name.PNG")
+    assert first != second
+    assert first.startswith(f"{file_id}/originals/") and first.endswith(".png")
+    assert "sensitive-name" not in first
