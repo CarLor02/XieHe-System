@@ -65,27 +65,14 @@ class ThumbnailTaskProcessor:
             return "ack"
         try:
             result = await self._generator.generate(source)
-            old_ref = (
-                source.previous_thumbnail_bucket,
-                source.previous_thumbnail_object_key,
+            # 同一缩略图键可能已被另一次任务复用，过期任务无权删除存储对象。
+            self._repository.mark_ready(
+                event, result, source_object_key=source.source_object_key
             )
-            new_ref = (result.storage_bucket, result.object_key)
-            # Delete the prior immutable version before forgetting its key. A retry uses
-            # the same deterministic new key, so cleanup remains idempotent.
-            if all(old_ref) and old_ref != new_ref:
-                await self._generator.delete(
-                    bucket=str(old_ref[0]),
-                    object_key=str(old_ref[1]),
-                )
-            if not self._repository.mark_ready(event, result):
-                # Source replacement/deletion won the race; never expose its stale output.
-                await self._generator.delete(
-                    bucket=result.storage_bucket,
-                    object_key=result.object_key,
-                )
         except ThumbnailGenerationError as exc:
             self._repository.mark_failed(
                 event,
+                source_object_key=source.source_object_key,
                 error=exc.detail,
                 transient=exc.transient,
                 max_retries=self._max_retries,
@@ -94,6 +81,7 @@ class ThumbnailTaskProcessor:
         except Exception as exc:  # noqa: BLE001 - unexpected failures are bounded too.
             self._repository.mark_failed(
                 event,
+                source_object_key=source.source_object_key,
                 error=str(exc),
                 transient=True,
                 max_retries=self._max_retries,

@@ -25,8 +25,6 @@ class ThumbnailGenerationSource:
     source_bucket: str
     source_object_key: str
     expected_source_etag: str | None
-    previous_thumbnail_bucket: str | None
-    previous_thumbnail_object_key: str | None
 
 
 @dataclass(frozen=True, slots=True)

@@ -17,6 +17,7 @@ from app.contexts.imaging.domain import (
     ImageAccessActor,
     ImageDerivativeStatus,
     ImageFileNotFoundError,
+    normalize_storage_etag,
     supports_card_thumbnail,
 )
 
@@ -140,6 +141,13 @@ class ImageDeliveryService:
                 errors[image_file_id] = DownloadError(
                     code="thumbnail_failed",
                     message="缩略图生成失败",
+                )
+                continue
+            if normalize_storage_etag(image.storage_etag) != normalize_storage_etag(
+                derivative.source_storage_etag
+            ):
+                errors[image_file_id] = DownloadError(
+                    code="thumbnail_not_ready", message="缩略图对应的原图已变化"
                 )
                 continue
             if not derivative.storage_bucket or not derivative.object_key:

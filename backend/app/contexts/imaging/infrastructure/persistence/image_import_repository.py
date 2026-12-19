@@ -15,6 +15,7 @@ from app.contexts.imaging.application.dto import (
     ImportItem,
     PageResult,
 )
+from app.contexts.imaging.application.errors import InvalidImageOperationError
 from app.contexts.imaging.application.ports import (
     AiTaskRecord,
     ImageImportBatchRecord,
@@ -29,6 +30,7 @@ from app.contexts.imaging.domain import (
 from app.contexts.patients.infrastructure.persistence.models import Patient
 
 from .ai_task_models import AITask
+from .image_file_models import ImageFile
 from .image_import_models import ImageImportBatch, ImageImportItem
 from .mysql_lock_errors import commit_with_lock_translation
 
@@ -161,6 +163,13 @@ class SqlAlchemyImageImportRepository:
             .first()
         )
         if task is None:
+            image = (
+                self._session.query(ImageFile)
+                .filter(
+                    ImageFile.id == item.image_file_id, ImageFile.is_deleted.is_(False)
+                )
+                .one()
+            )
             task = AITask(
                 task_id=uuid.uuid4().hex,
                 image_file_id=item.image_file_id,
@@ -168,7 +177,12 @@ class SqlAlchemyImageImportRepository:
                 task_name=f"批量导入AI测量:{item.filename}",
                 task_type="IMAGE_MEASUREMENT",
                 model_name="AUTO_BY_EXAM_TYPE",
-                input_parameters={"batch_item_id": item.id},
+                input_parameters={
+                    "batch_item_id": item.id,
+                    "source_object_key": image.object_key,
+                    "source_annotation_version": image.annotation_version,
+                    "source_description": image.description,
+                },
                 status=AITaskStatusEnum.PENDING,
                 progress=0,
                 attempt_count=0,
@@ -176,6 +190,10 @@ class SqlAlchemyImageImportRepository:
             )
             self._session.add(task)
             self._session.flush()
+        elif task.status == AITaskStatusEnum.CANCELLED:
+            raise InvalidImageOperationError(
+                "原图或标注已变化，请在影像查看器中重新测量", status_code=409
+            )
         elif task.status == AITaskStatusEnum.COMPLETED:
             item.ai_status = ImageImportAiStatus.SUCCEEDED.value
             item.error_message = None

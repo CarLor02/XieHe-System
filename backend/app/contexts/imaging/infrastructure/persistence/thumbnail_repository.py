@@ -143,8 +143,6 @@ class SqlAlchemyThumbnailSchedulingRepository:
                 return None
 
             if not same_source or not current_render:
-                # Keep the previous object reference until the worker deletes it. This avoids
-                # losing the only cleanup pointer when source or renderer versions advance.
                 derivative.source_storage_etag = source_etag
                 derivative.retry_count = 0
             derivative.status = ImageDerivativeStatus.PENDING.value
@@ -199,21 +197,11 @@ class SqlAlchemyThumbnailTaskRepository:
     ) -> ThumbnailGenerationSource | None:
         db = self._session_factory()
         try:
-            derivative = self._get_locked(db, event)
-            if derivative is None:
-                db.rollback()
+            image = self._lock_image(db, event)
+            if image is None:
                 return None
-            image = (
-                db.query(ImageFile)
-                .filter(
-                    ImageFile.id == event.image_file_id,
-                    ImageFile.is_deleted.is_(False),
-                )
-                .with_for_update()
-                .first()
-            )
-            if image is None or not self._event_matches(derivative, event):
-                db.rollback()
+            derivative = self._get_locked(db, event)
+            if derivative is None or not self._event_matches(derivative, event):
                 return None
             if derivative.status == ImageDerivativeStatus.READY.value:
                 db.rollback()
@@ -237,8 +225,6 @@ class SqlAlchemyThumbnailTaskRepository:
                 source_bucket=str(image.storage_bucket),
                 source_object_key=str(image.object_key),
                 expected_source_etag=derivative.source_storage_etag,
-                previous_thumbnail_bucket=derivative.storage_bucket,
-                previous_thumbnail_object_key=derivative.object_key,
             )
             db.commit()
             return source
@@ -252,25 +238,20 @@ class SqlAlchemyThumbnailTaskRepository:
         self,
         event: ThumbnailTaskEvent,
         result: ThumbnailGenerationResult,
+        *,
+        source_object_key: str,
     ) -> bool:
         db = self._session_factory()
         try:
+            image = self._lock_image(db, event)
+            if image is None or image.object_key != source_object_key:
+                return False
             derivative = self._get_locked(db, event)
-            image = (
-                db.query(ImageFile)
-                .filter(
-                    ImageFile.id == event.image_file_id,
-                    ImageFile.is_deleted.is_(False),
-                )
-                .with_for_update()
-                .first()
-            )
             if (
                 derivative is None
-                or image is None
+                or derivative.status != ImageDerivativeStatus.PROCESSING.value
                 or not self._event_matches(derivative, event)
             ):
-                db.rollback()
                 return False
             result_source_etag = normalize_storage_etag(result.source_storage_etag)
             image_source_etag = normalize_storage_etag(image.storage_etag)
@@ -317,6 +298,7 @@ class SqlAlchemyThumbnailTaskRepository:
         self,
         event: ThumbnailTaskEvent,
         *,
+        source_object_key: str,
         error: str,
         transient: bool,
         max_retries: int,
@@ -324,9 +306,15 @@ class SqlAlchemyThumbnailTaskRepository:
     ) -> None:
         db = self._session_factory()
         try:
+            image = self._lock_image(db, event)
+            if image is None or image.object_key != source_object_key:
+                return
             derivative = self._get_locked(db, event)
-            if derivative is None or not self._event_matches(derivative, event):
-                db.rollback()
+            if (
+                derivative is None
+                or derivative.status != ImageDerivativeStatus.PROCESSING.value
+                or not self._event_matches(derivative, event)
+            ):
                 return
             derivative.retry_count = int(derivative.retry_count or 0) + 1
             derivative.status = ImageDerivativeStatus.FAILED.value
@@ -388,6 +376,16 @@ class SqlAlchemyThumbnailTaskRepository:
             return [_task_event(item) for item in derivatives]
         finally:
             db.close()
+
+    @staticmethod
+    def _lock_image(db: Session, event: ThumbnailTaskEvent) -> ImageFile | None:
+        # 和原图替换事务保持相同锁序，避免派生表与原图表互相等待。
+        return (
+            db.query(ImageFile)
+            .filter_by(id=event.image_file_id, is_deleted=False)
+            .with_for_update()
+            .first()
+        )
 
     @staticmethod
     def _get_locked(

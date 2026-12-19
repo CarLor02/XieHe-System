@@ -107,12 +107,6 @@ class PillowThumbnailGenerationGateway:
             file_size=len(payload),
         )
 
-    async def delete(self, *, bucket: str, object_key: str) -> None:
-        try:
-            await self._client.delete_object(bucket=bucket, object_key=object_key)
-        except StorageServiceError as exc:
-            raise ThumbnailGenerationError(str(exc), transient=True) from exc
-
 
 def _render_webp_thumbnail(source: BinaryIO) -> tuple[bytes, int, int]:
     with Image.open(source) as opened:

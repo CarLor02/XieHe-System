@@ -871,3 +871,61 @@ async def test_replacement_rechecks_after_upload(
     assert db_session.get(ImageFile, 1).object_key == (
         "other.png" if change == "object_key" else old_key
     )
+
+
+@pytest.mark.parametrize("outcome", ["success", "failed", "retry", "stale_claim"])
+def test_stale_ai_task_cannot_change_replacement(
+    db_session, test_session_factory, outcome
+):
+    from app.contexts.imaging.domain import AITaskStatusEnum
+    from app.contexts.imaging.infrastructure.persistence import (
+        AITask,
+        ImageImportBatch,
+        ImageImportItem,
+    )
+    from app.contexts.imaging.infrastructure.persistence.repositories import (
+        SqlAlchemyAiTaskExecutionRepository,
+        SqlAlchemyImageImportRepository,
+    )
+
+    batch = ImageImportBatch(
+        batch_id="batch", uploaded_by=10, patient_id=100, team_ids=[]
+    )
+    item = ImageImportItem(
+        batch=batch,
+        client_file_id="item",
+        filename="image.png",
+        size=10,
+        mime_type="image/png",
+        image_file_id=1,
+        upload_status="UPLOADED",
+    )
+    db_session.add_all([batch, item])
+    db_session.flush()
+    imports = SqlAlchemyImageImportRepository(db_session)
+    task = imports.ensure_ai_task(item, 10)
+    event = imports.ai_task_event(task, item, batch)
+    db_session.commit()
+    worker = SqlAlchemyAiTaskExecutionRepository(test_session_factory)
+    if outcome != "stale_claim":
+        assert worker.claim(event) is not None
+    db_session.expire_all()
+    image = db_session.get(ImageFile, 1)
+    image.status = ImageFileStatusEnum.PROCESSED
+    if outcome == "retry":
+        image.annotation_version += 1
+    else:
+        image.object_key = "new-image.png"
+    db_session.commit()
+    if outcome == "success":
+        worker.mark_success(event, {})
+    elif outcome == "failed":
+        worker.mark_failed(event, "old error")
+    elif outcome == "retry":
+        worker.mark_retry(event, "old retry")
+    else:
+        assert worker.claim(event) is None
+    db_session.expire_all()
+    assert db_session.query(AITask).one().status == AITaskStatusEnum.CANCELLED
+    assert db_session.get(ImageFile, 1).status == ImageFileStatusEnum.PROCESSED
+    assert db_session.query(ImageAnnotationRevision).count() == 0

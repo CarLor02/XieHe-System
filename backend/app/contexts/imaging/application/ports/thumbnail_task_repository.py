@@ -25,12 +25,15 @@ class ThumbnailTaskRepository(Protocol):
         self,
         event: ThumbnailTaskEvent,
         result: ThumbnailGenerationResult,
+        *,
+        source_object_key: str,
     ) -> bool: ...
 
     def mark_failed(
         self,
         event: ThumbnailTaskEvent,
         *,
+        source_object_key: str,
         error: str,
         transient: bool,
         max_retries: int,

@@ -22,7 +22,6 @@ from app.contexts.imaging.domain import (
     ImageFileStatusEnum,
     ImageImportAiStatus,
 )
-from app.core.system.logger import LogLevel, logger
 from app.shared.database import SessionLocal
 
 from .access_scope import SqlAlchemyImageVisibilityRepository
@@ -40,42 +39,10 @@ class SqlAlchemyAiTaskExecutionRepository:
     def claim(self, event: AiTaskEvent) -> AiImageReference | None:
         db = self._session_factory()
         try:
-            task = (
-                db.query(AITask)
-                .filter(
-                    AITask.task_id == event.task_id,
-                    AITask.is_deleted.is_(False),
-                )
-                .with_for_update()
-                .first()
-            )
-            item = (
-                db.query(ImageImportItem)
-                .filter(ImageImportItem.id == event.batch_item_id)
-                .first()
-            )
-            image = (
-                db.query(ImageFile)
-                .filter(
-                    ImageFile.id == event.image_file_id,
-                    ImageFile.is_deleted.is_(False),
-                )
-                .first()
-            )
-            if task is None or item is None or image is None:
-                logger.emit_event(
-                    LogLevel.ERROR,
-                    message=f"AI任务关联数据不存在: task={event.task_id}",
-                )
-                db.rollback()
+            records = self._lock_current(db, event, claiming=True)
+            if records is None:
                 return None
-            if task.status in {
-                AITaskStatusEnum.COMPLETED,
-                AITaskStatusEnum.CANCELLED,
-                AITaskStatusEnum.FAILED,
-            }:
-                db.rollback()
-                return None
+            task, item, image = records
             task.status = AITaskStatusEnum.RUNNING
             task.started_at = task.started_at or datetime.now()
             task.attempt_count = (task.attempt_count or 0) + 1
@@ -84,14 +51,14 @@ class SqlAlchemyAiTaskExecutionRepository:
             item.error_message = None
             image.status = ImageFileStatusEnum.PROCESSING
             self._refresh_batch(db, item)
-            db.commit()
-            db.refresh(image)
-            return AiImageReference(
+            source = AiImageReference(
                 id=image.id,
                 storage_bucket=image.storage_bucket,
                 object_key=image.object_key,
                 description=image.description,
             )
+            db.commit()
+            return source
         except Exception:
             db.rollback()
             raise
@@ -101,10 +68,10 @@ class SqlAlchemyAiTaskExecutionRepository:
     def mark_success(self, event: AiTaskEvent, response: dict[str, Any]) -> None:
         db = self._session_factory()
         try:
-            task, item, image = self._load_records(db, event)
-            if task is None or item is None or image is None:
-                db.rollback()
+            records = self._lock_current(db, event)
+            if records is None:
                 return
+            task, item, image = records
             self._write_annotation(
                 db,
                 image,
@@ -128,57 +95,86 @@ class SqlAlchemyAiTaskExecutionRepository:
             db.close()
 
     def mark_retry(self, event: AiTaskEvent, error: str) -> None:
-        db = self._session_factory()
-        try:
-            task, item, image = self._load_records(db, event)
-            if task is not None:
-                task.status = AITaskStatusEnum.PENDING
-                task.error_message = error
-            if item is not None:
-                item.ai_status = ImageImportAiStatus.QUEUED.value
-                item.error_message = error
-                self._refresh_batch(db, item)
-            if image is not None:
-                image.status = ImageFileStatusEnum.UPLOADED
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise
-        finally:
-            db.close()
+        self._record_error(event, error, retry=True)
 
     def mark_failed(self, event: AiTaskEvent, error: str) -> None:
-        db = self._session_factory()
-        try:
-            task, item, image = self._load_records(db, event)
-            if task is not None:
-                task.status = AITaskStatusEnum.FAILED
-                task.error_message = error
-                task.completed_at = datetime.now()
-            if item is not None:
-                item.ai_status = ImageImportAiStatus.FAILED.value
-                item.error_message = error
-                self._refresh_batch(db, item)
-            if image is not None:
-                image.status = ImageFileStatusEnum.FAILED
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise
-        finally:
-            db.close()
+        self._record_error(event, error, retry=False)
 
-    @staticmethod
-    def _load_records(
-        db: Session, event: AiTaskEvent
-    ) -> tuple[AITask | None, ImageImportItem | None, ImageFile | None]:
-        return (
-            db.query(AITask).filter(AITask.task_id == event.task_id).first(),
-            db.query(ImageImportItem)
-            .filter(ImageImportItem.id == event.batch_item_id)
-            .first(),
-            db.query(ImageFile).filter(ImageFile.id == event.image_file_id).first(),
+    def _record_error(self, event: AiTaskEvent, error: str, *, retry: bool) -> None:
+        with self._session_factory() as db:
+            records = self._lock_current(db, event)
+            if records is None:
+                return
+            task, item, image = records
+            task.status = AITaskStatusEnum.PENDING if retry else AITaskStatusEnum.FAILED
+            task.error_message = error
+            if not retry:
+                task.completed_at = datetime.now()
+            item.ai_status = (
+                ImageImportAiStatus.QUEUED.value
+                if retry
+                else ImageImportAiStatus.FAILED.value
+            )
+            item.error_message = error
+            image.status = (
+                ImageFileStatusEnum.UPLOADED if retry else ImageFileStatusEnum.FAILED
+            )
+            self._refresh_batch(db, item)
+            db.commit()
+
+    def _lock_current(
+        self, db: Session, event: AiTaskEvent, *, claiming: bool = False
+    ) -> tuple[AITask, ImageImportItem, ImageFile] | None:
+        # 领取、成功、失败与重试共用同一版本检查。旧消息和重复回调都不能修改新图。
+        task = (
+            db.query(AITask)
+            .filter_by(
+                task_id=event.task_id,
+                image_file_id=event.image_file_id,
+                batch_item_id=event.batch_item_id,
+                is_deleted=False,
+            )
+            .with_for_update()
+            .first()
         )
+        if task is None or not (
+            task.status == AITaskStatusEnum.RUNNING
+            or (claiming and task.status == AITaskStatusEnum.PENDING)
+        ):
+            return None
+        item = (
+            db.query(ImageImportItem)
+            .filter_by(
+                id=event.batch_item_id,
+                image_file_id=event.image_file_id,
+            )
+            .with_for_update()
+            .first()
+        )
+        image = (
+            db.query(ImageFile)
+            .filter_by(id=event.image_file_id)
+            .with_for_update()
+            .first()
+        )
+        if item is None or image is None:
+            return None
+        source = task.input_parameters or {}
+        if (
+            image.is_deleted
+            or source.get("source_object_key") != image.object_key
+            or source.get("source_annotation_version") != image.annotation_version
+            or source.get("source_description") != image.description
+        ):
+            task.status = AITaskStatusEnum.CANCELLED
+            task.completed_at = datetime.now()
+            task.error_message = "原图或标注已变化，已取消旧测量任务"
+            item.error_message = task.error_message
+            item.ai_status = ImageImportAiStatus.FAILED.value
+            self._refresh_batch(db, item)
+            db.commit()
+            return None
+        return task, item, image
 
     @staticmethod
     def _refresh_batch(db: Session, item: ImageImportItem) -> None:

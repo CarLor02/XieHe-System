@@ -50,8 +50,6 @@ def _source() -> ThumbnailGenerationSource:
         source_bucket="images",
         source_object_key="file-12/original.png",
         expected_source_etag="source-v1",
-        previous_thumbnail_bucket=None,
-        previous_thumbnail_object_key=None,
     )
 
 
@@ -65,7 +63,11 @@ class FakeTaskRepository:
         return self.source
 
     def mark_ready(
-        self, _event: ThumbnailTaskEvent, result: ThumbnailGenerationResult
+        self,
+        _event: ThumbnailTaskEvent,
+        result: ThumbnailGenerationResult,
+        *,
+        source_object_key: str,
     ) -> bool:
         self.ready.append(result)
         return True
@@ -100,12 +102,8 @@ class FakeGenerator:
 
 
 @pytest.mark.asyncio
-async def test_task_processor_replaces_previous_thumbnail_before_ready() -> None:
-    source = replace(
-        _source(),
-        previous_thumbnail_bucket="images",
-        previous_thumbnail_object_key="old.webp",
-    )
+async def test_task_processor_publishes_without_deleting_objects() -> None:
+    source = _source()
     repository = FakeTaskRepository(source)
     generator = FakeGenerator()
     processor = ThumbnailTaskProcessor(
@@ -117,7 +115,7 @@ async def test_task_processor_replaces_previous_thumbnail_before_ready() -> None
     )
 
     assert await processor.process(asdict(_event())) == "ack"
-    assert generator.deleted == [("images", "old.webp")]
+    assert generator.deleted == []
     assert len(repository.ready) == 1
 
 
