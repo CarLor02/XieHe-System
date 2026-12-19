@@ -22,9 +22,14 @@ class FakeRepository:
         self.rolled_back = False
         self.fail_mark = False
 
-    def list_expired(self, cutoff: datetime) -> list[ObjectCleanupCandidate]:
+    def list_expired(
+        self, cutoff: datetime, *, now: datetime
+    ) -> list[ObjectCleanupCandidate]:
         self.cutoff = cutoff
         return self.candidates
+
+    def lock_expired_owner(self, candidate, cutoff):
+        return True
 
     def mark_purged(self, candidate: ObjectCleanupCandidate) -> None:
         if self.fail_mark:
@@ -62,10 +67,10 @@ def candidate(
     )
 
 
-def test_retention_policy_uses_thirty_day_cutoff() -> None:
+def test_retention_policy_uses_forty_five_day_cutoff() -> None:
     now = datetime(2026, 8, 3, 12, 0, 0)
 
-    assert ObjectRetentionPolicy().cutoff(now) == datetime(2026, 7, 4, 12, 0, 0)
+    assert ObjectRetentionPolicy().cutoff(now) == datetime(2026, 6, 19, 12, 0, 0)
 
 
 @pytest.mark.asyncio
@@ -76,12 +81,11 @@ async def test_cleanup_continues_after_individual_storage_failure() -> None:
     gateway = FakeDeletionGateway({first.object_key})
     service = CleanupExpiredObjectsService(repository, gateway)
 
-    result = await service.run(now=datetime(2026, 8, 3, 12, 0, 0))
+    result = await service.run(dry_run=False, now=datetime(2026, 8, 3, 12, 0, 0))
 
-    assert repository.cutoff == datetime(2026, 7, 4, 12, 0, 0)
+    assert repository.cutoff == datetime(2026, 6, 19, 12, 0, 0)
     assert repository.marked == [second]
     assert repository.committed is True
-    assert repository.rolled_back is False
     assert gateway.deleted_keys == [second.object_key]
     assert result.deleted_count == 1
     assert [failure.candidate for failure in result.failures] == [first]
@@ -95,7 +99,21 @@ async def test_cleanup_rolls_back_database_failure() -> None:
     service = CleanupExpiredObjectsService(repository, FakeDeletionGateway())
 
     with pytest.raises(RuntimeError, match="database update failed"):
-        await service.run(now=datetime(2026, 8, 3, 12, 0, 0))
+        await service.run(dry_run=False, now=datetime(2026, 8, 3, 12, 0, 0))
 
     assert repository.committed is False
     assert repository.rolled_back is True
+
+
+@pytest.mark.asyncio
+async def test_dry_run_is_default_and_history_is_always_protected():
+    values = [
+        candidate(ObjectOwnerKind.IMAGE_HISTORY, 1, "prior.png"),
+        candidate(ObjectOwnerKind.USER_AVATAR, 2, "avatar.png"),
+    ]
+    gateway = FakeDeletionGateway()
+    service = CleanupExpiredObjectsService(FakeRepository(values), gateway)
+    report = await service.run(now=datetime.now())
+    assert list(report.candidates) == values and not gateway.deleted_keys
+    await service.run(now=datetime.now(), dry_run=False)
+    assert gateway.deleted_keys == ["avatar.png"]

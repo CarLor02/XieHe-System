@@ -118,3 +118,48 @@ async def test_avatar_rejects_replaced_expired_and_invalid_sessions(
         await finish(avatars, "second")
     assert db_session.get(User, 1).avatar_object_key == "users/1/avatar"
     assert not db_session.query(AvatarContentHistory).count()
+
+
+def test_audit_protects_active_and_pending_keys_and_filters_recent_orphans(
+    avatars, db_session
+):
+    from datetime import timezone
+
+    from app.contexts.object_lifecycle.infrastructure.persistence import (
+        collect_references,
+    )
+    from scripts.audit_storage import report
+
+    now = datetime.now()
+    old = now - timedelta(days=60)
+    bucket = "medical-user-avatars"
+    for key in ["users/1/avatar", "pending", "history"]:
+        db_session.add(
+            AvatarContentHistory(
+                user_id=1,
+                storage_bucket=bucket,
+                object_key=key,
+                replaced_at=old,
+                purge_after=old,
+            )
+        )
+    db_session.add(
+        AvatarUpload(
+            user_id=1,
+            upload_id="active",
+            storage_bucket=bucket,
+            object_key="pending",
+            expires_at=now + timedelta(minutes=10),
+            expected_size=1,
+        )
+    )
+    db_session.commit()
+    refs = collect_references(db_session, cutoff=now - timedelta(days=45), now=now)
+    objects = {
+        (bucket, key): (1, "etag", "2025-01-01T00:00:00+00:00")
+        for key in ["pending", "users/1/avatar", "history", "unused"]
+    }
+    objects[bucket, "recent"] = (1, "etag", "2026-01-01T00:00:00+00:00")
+    audit = report(refs, objects, cutoff=datetime(2025, 12, 1, tzinfo=timezone.utc))
+    assert [row["object_key"] for row in audit["expired"]] == ["history"]
+    assert [row["object_key"] for row in audit["possible_orphans"]] == ["unused"]

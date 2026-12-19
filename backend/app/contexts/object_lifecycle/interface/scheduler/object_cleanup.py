@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from datetime import datetime, timedelta
 
 from app.contexts.object_lifecycle.application import CleanupExpiredObjectsService
+from app.contexts.object_lifecycle.domain import ObjectRetentionPolicy
 from app.contexts.object_lifecycle.infrastructure.persistence import (
     SqlAlchemyObjectCleanupRepository,
 )
 from app.contexts.object_lifecycle.infrastructure.storage import (
     StorageServiceObjectDeletionGateway,
 )
+from app.core.config import settings
 from app.core.system.logger import LogLevel, logger
 from app.shared.database import SessionLocal
 from app.shared.redis import RedisDistributedLock, RedisStateUnavailable
@@ -44,8 +47,16 @@ async def cleanup_soft_deleted_objects() -> None:
         service = CleanupExpiredObjectsService(
             SqlAlchemyObjectCleanupRepository(db),
             StorageServiceObjectDeletionGateway(),
+            ObjectRetentionPolicy(settings.OBJECT_RETENTION_DAYS),
         )
-        result = await service.run(now=datetime.now())
+        result = await service.run(
+            now=datetime.now(), dry_run=settings.OBJECT_CLEANUP_DRY_RUN
+        )
+        counts = Counter(c.owner_kind.value for c in result.candidates)
+        logger.emit_event(
+            LogLevel.INFO,
+            message=f"对象清理候选 {dict(counts)}，只读检查={settings.OBJECT_CLEANUP_DRY_RUN}",
+        )
         for failure in result.failures:
             candidate = failure.candidate
             logger.emit_event(

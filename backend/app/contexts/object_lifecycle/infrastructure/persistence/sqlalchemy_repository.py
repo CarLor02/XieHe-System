@@ -17,15 +17,74 @@ from app.contexts.object_lifecycle.domain import (
     ObjectOwnerKind,
 )
 
+from .object_references import collect_references
+
 
 class SqlAlchemyObjectCleanupRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def list_expired(self, cutoff: datetime) -> list[ObjectCleanupCandidate]:
-        candidates = self._expired_images(cutoff)
-        candidates.extend(self._expired_avatars(cutoff))
-        return candidates
+    def list_expired(
+        self, cutoff: datetime, *, now: datetime
+    ) -> list[ObjectCleanupCandidate]:
+        return collect_references(self._session, cutoff=cutoff, now=now).candidates()
+
+    def lock_expired_owner(
+        self, candidate: ObjectCleanupCandidate, cutoff: datetime
+    ) -> bool:
+        # 每个旧软删除对象单独加锁并复核，防止扫描后发生恢复或头像替换。
+        if candidate.owner_kind == ObjectOwnerKind.USER_AVATAR:
+            user = (
+                self._session.query(User)
+                .filter_by(id=candidate.owner_id)
+                .populate_existing()
+                .with_for_update()
+                .first()
+            )
+            return bool(
+                user
+                and user.avatar_deleted_at
+                and user.avatar_deleted_at < cutoff
+                and user.avatar_storage_bucket == candidate.bucket
+                and user.avatar_object_key == candidate.object_key
+            )
+        if candidate.owner_kind == ObjectOwnerKind.IMAGE_FILE:
+            image = (
+                self._session.query(ImageFile)
+                .filter_by(id=candidate.owner_id)
+                .populate_existing()
+                .with_for_update()
+                .first()
+            )
+            return bool(
+                image
+                and image.is_deleted
+                and image.deleted_at
+                and image.deleted_at < cutoff
+                and image.storage_bucket == candidate.bucket
+                and image.object_key == candidate.object_key
+            )
+        if candidate.owner_kind == ObjectOwnerKind.IMAGE_FILE_DERIVATIVE:
+            pair = (
+                self._session.query(ImageFile, ImageFileDerivative)
+                .join(
+                    ImageFileDerivative,
+                    ImageFileDerivative.image_file_id == ImageFile.id,
+                )
+                .filter(ImageFileDerivative.id == candidate.owner_id)
+                .populate_existing()
+                .with_for_update()
+                .first()
+            )
+            return bool(
+                pair
+                and pair[0].is_deleted
+                and pair[0].deleted_at
+                and pair[0].deleted_at < cutoff
+                and pair[1].storage_bucket == candidate.bucket
+                and pair[1].object_key == candidate.object_key
+            )
+        return False
 
     def mark_purged(self, candidate: ObjectCleanupCandidate) -> None:
         if candidate.owner_kind is ObjectOwnerKind.IMAGE_FILE:
@@ -49,6 +108,8 @@ class SqlAlchemyObjectCleanupRepository:
             derivative.lease_expires_at = None
             return
 
+        if candidate.owner_kind is not ObjectOwnerKind.USER_AVATAR:
+            return
         user = self._session.get(User, candidate.owner_id)
         if (
             user is None
@@ -66,67 +127,3 @@ class SqlAlchemyObjectCleanupRepository:
 
     def rollback(self) -> None:
         self._session.rollback()
-
-    def _expired_images(self, cutoff: datetime) -> list[ObjectCleanupCandidate]:
-        images = (
-            self._session.query(ImageFile)
-            .filter(
-                ImageFile.is_deleted.is_(True),
-                ImageFile.deleted_at.isnot(None),
-                ImageFile.deleted_at < cutoff,
-                ImageFile.storage_bucket.isnot(None),
-                ImageFile.object_key.isnot(None),
-            )
-            .all()
-        )
-        original_candidates = [
-            ObjectCleanupCandidate(
-                owner_kind=ObjectOwnerKind.IMAGE_FILE,
-                owner_id=int(image.id),
-                bucket=str(image.storage_bucket),
-                object_key=str(image.object_key),
-            )
-            for image in images
-        ]
-        if not images:
-            return original_candidates
-        derivatives = (
-            self._session.query(ImageFileDerivative)
-            .filter(
-                ImageFileDerivative.image_file_id.in_([image.id for image in images]),
-                ImageFileDerivative.storage_bucket.isnot(None),
-                ImageFileDerivative.object_key.isnot(None),
-            )
-            .all()
-        )
-        original_candidates.extend(
-            ObjectCleanupCandidate(
-                owner_kind=ObjectOwnerKind.IMAGE_FILE_DERIVATIVE,
-                owner_id=int(derivative.id),
-                bucket=str(derivative.storage_bucket),
-                object_key=str(derivative.object_key),
-            )
-            for derivative in derivatives
-        )
-        return original_candidates
-
-    def _expired_avatars(self, cutoff: datetime) -> list[ObjectCleanupCandidate]:
-        users = (
-            self._session.query(User)
-            .filter(
-                User.avatar_deleted_at.isnot(None),
-                User.avatar_deleted_at < cutoff,
-                User.avatar_storage_bucket.isnot(None),
-                User.avatar_object_key.isnot(None),
-            )
-            .all()
-        )
-        return [
-            ObjectCleanupCandidate(
-                owner_kind=ObjectOwnerKind.USER_AVATAR,
-                owner_id=int(user.id),
-                bucket=str(user.avatar_storage_bucket),
-                object_key=str(user.avatar_object_key),
-            )
-            for user in users
-        ]

@@ -81,17 +81,7 @@ def required(settings: dict[str, str], *names: str) -> str:
     raise MigrationError(f"missing configuration: {' / '.join(names)}")
 
 
-def connections(args: argparse.Namespace, settings: dict[str, str]) -> Connections:
-    source_url = endpoint(
-        args.source_endpoint
-        or settings.get("MIGRATION_SOURCE_ENDPOINT", "http://127.0.0.1:9000")
-    )
-    destination_url = endpoint(
-        args.destination_endpoint
-        or settings.get("MIGRATION_DESTINATION_ENDPOINT", "http://127.0.0.1:9100")
-    )
-    if source_url == destination_url:
-        raise MigrationError("source and destination endpoints must differ")
+def s3_client(url: str, access: str, secret: str, settings: dict[str, str]) -> S3Client:
     config = Config(
         signature_version="s3v4",
         s3={"addressing_style": "path"},
@@ -103,26 +93,43 @@ def connections(args: argparse.Namespace, settings: dict[str, str]) -> Connectio
         response_checksum_validation="when_required",
     )
 
-    def client(url: str, access: str, secret: str) -> S3Client:
-        return boto3.client(
-            "s3",
-            endpoint_url=url,
-            aws_access_key_id=access,
-            aws_secret_access_key=secret,
-            region_name=settings.get("MINIO_REGION", "us-east-1"),
-            config=config,
-        )
+    return boto3.client(
+        "s3",
+        endpoint_url=url,
+        aws_access_key_id=access,
+        aws_secret_access_key=secret,
+        region_name=settings.get("MINIO_REGION", "us-east-1"),
+        config=config,
+    )
 
+
+def source_client(url: str, settings: dict[str, str]) -> S3Client:
+    return s3_client(
+        url,
+        required(settings, "MIGRATION_SOURCE_ACCESS_KEY", "MINIO_ROOT_USER"),
+        required(settings, "MIGRATION_SOURCE_SECRET_KEY", "MINIO_ROOT_PASSWORD"),
+        settings,
+    )
+
+
+def connections(args: argparse.Namespace, settings: dict[str, str]) -> Connections:
+    source_url = endpoint(
+        args.source_endpoint
+        or settings.get("MIGRATION_SOURCE_ENDPOINT", "http://127.0.0.1:9000")
+    )
+    destination_url = endpoint(
+        args.destination_endpoint
+        or settings.get("MIGRATION_DESTINATION_ENDPOINT", "http://127.0.0.1:9100")
+    )
+    if source_url == destination_url:
+        raise MigrationError("source and destination endpoints must differ")
     return Connections(
-        client(
-            source_url,
-            required(settings, "MIGRATION_SOURCE_ACCESS_KEY", "MINIO_ROOT_USER"),
-            required(settings, "MIGRATION_SOURCE_SECRET_KEY", "MINIO_ROOT_PASSWORD"),
-        ),
-        client(
+        source_client(source_url, settings),
+        s3_client(
             destination_url,
             required(settings, "MIGRATION_DESTINATION_ACCESS_KEY", "RUSTFS_ACCESS_KEY"),
             required(settings, "MIGRATION_DESTINATION_SECRET_KEY", "RUSTFS_SECRET_KEY"),
+            settings,
         ),
         source_url,
         destination_url,

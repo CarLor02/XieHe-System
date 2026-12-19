@@ -9,7 +9,13 @@ from app.contexts.object_lifecycle.domain import ObjectCleanupCandidate
 
 
 class ObjectCleanupRepository(Protocol):
-    def list_expired(self, cutoff: datetime) -> list[ObjectCleanupCandidate]: ...
+    def list_expired(
+        self, cutoff: datetime, *, now: datetime
+    ) -> list[ObjectCleanupCandidate]: ...
+
+    def lock_expired_owner(
+        self, candidate: ObjectCleanupCandidate, cutoff: datetime
+    ) -> bool: ...
 
     def mark_purged(self, candidate: ObjectCleanupCandidate) -> None: ...
 

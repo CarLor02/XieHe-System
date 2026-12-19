@@ -13,6 +13,8 @@ class ObjectOwnerKind(StrEnum):
     IMAGE_FILE = "image_file"
     IMAGE_FILE_DERIVATIVE = "image_file_derivative"
     USER_AVATAR = "user_avatar"
+    IMAGE_HISTORY = "image_history"
+    AVATAR_HISTORY = "avatar_history"
 
 
 @dataclass(frozen=True)
@@ -29,7 +31,7 @@ class ObjectCleanupCandidate:
 class ObjectRetentionPolicy:
     """Soft-deleted objects become purgeable after the configured retention period."""
 
-    retention_days: int = 30
+    retention_days: int = 45
 
     def cutoff(self, now: datetime) -> datetime:
         return now - timedelta(days=self.retention_days)

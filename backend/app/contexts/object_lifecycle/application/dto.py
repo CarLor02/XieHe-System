@@ -15,5 +15,6 @@ class ObjectCleanupFailure:
 
 @dataclass(frozen=True)
 class ObjectCleanupResult:
+    candidates: tuple[ObjectCleanupCandidate, ...]
     deleted_count: int
     failures: tuple[ObjectCleanupFailure, ...]
