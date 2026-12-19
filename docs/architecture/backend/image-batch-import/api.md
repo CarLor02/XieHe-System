@@ -72,7 +72,7 @@ POST /api/v1/upload/batches/{batch_id}/sessions
       "session_id": "8fd736...",
       "file_uuid": "...",
       "storage_bucket": "medical-image-files",
-      "object_key": ".../ap.png",
+      "object_key": "{file_uuid}/originals/{content_uuid}.png",
       "part_size": 8388608,
       "expires_in": 900,
       "parts": [

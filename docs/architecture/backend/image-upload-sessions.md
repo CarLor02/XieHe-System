@@ -1,5 +1,8 @@
 # 统一影像上传会话架构
 
+新会话为原图分配独立内容 UUID，已保存的会话始终使用其记录的对象键。
+存量文件、内容替换和保留规则见[不可变对象与历史引用](immutable-object-storage.md)。
+
 ## 核心不变量
 
 `image_upload_sessions` 表示上传意图和 multipart 生命周期，`image_files` 表示已经存在、

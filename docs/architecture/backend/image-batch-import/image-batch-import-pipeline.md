@@ -150,11 +150,11 @@ Topic 默认为 `medical.image-ai.predict.v1`，消息 key 为 `image_file_id`�
 处理步骤：
 
 1. 校验事件类型和版本。
-2. 锁定 `AITask`，终态任务直接 ACK。
+2. 锁定任务、导入项和影像，核对创建时的对象键、标注版本及检查类型，终态任务直接 ACK。
 3. 将任务、item 和影像更新为运行状态并提交。
 4. 根据影像 `description` 选择 AP 或 LAT 模型 URL。
 5. 调用现有模型服务的 `/api/measurement`。
-6. 使用与同步 AI 相同的 annotation 转换和持久化规则写回。
+6. 成功、失败及重试回写前重新校验版本。过期任务标为 CANCELLED，导入项标为失败，不覆盖新标注。有效结果通过统一标注用例写回。
 7. 成功后更新任务和批次汇总，再提交 offset。
 
 Worker 不加载模型，也不替代 AP/LAT 模型服务。标注页单张 AI 测量继续同步调用
@@ -187,4 +187,4 @@ Worker 不加载模型，也不替代 AP/LAT 模型服务。标注页单张 AI �
 | `AI_WORKER_CONCURRENCY` | `2` |
 | `BATCH_IMPORT_MAX_FILES` | `200` |
 
-本版本不实现 transactional outbox、DLQ、任务取消、SSE 或吞吐监控。
+过期任务会自动取消，不能复用该任务处理新版影像。用户可以在查看器中重新测量。

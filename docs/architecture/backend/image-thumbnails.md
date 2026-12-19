@@ -6,7 +6,7 @@
 - Application 在影像内容事务内登记 PENDING，提交后发布 Kafka；发布失败不回滚原图。
 - Infrastructure 负责 SQLAlchemy 状态持久化、storage-service 流式读写和 Pillow 转换。
 - Interface 提供 HTTP variant API、ThumbnailWorker 进程和手动 backfill CLI。
-- Object lifecycle 在软删除保留期结束后同时清理原图和当前派生对象。
+- 对象生命周期任务默认只读扫描，保留策略见[不可变对象与历史引用](immutable-object-storage.md)。
 
 上传、批量导入和内容替换共享 `ThumbnailSchedulingService`。重命名及检查类型修改不涉及
 原图字节和 ETag，因此不触发缩略图。
@@ -28,12 +28,12 @@ sequenceDiagram
     W->>S: stat + 流式下载原图
     W->>W: Pillow 首帧/EXIF/LANCZOS/WebP
     W->>S: 写入版本化缩略图 key
-    W->>DB: 校验 source ETag 后写 READY
+    W->>DB: 校验源对象键、ETag 与任务状态后写 READY
 ```
 
-消息 key 为 `image_file_id`。数据库 claim 和原图 ETag 写回条件保证 Kafka 至少一次投递、
-重复消息和内容替换竞态下的幂等性。旧 READY 对象的引用在新版本完成前一直保留；Worker
-先幂等删除旧对象再切换 READY 引用，失败时可按同一确定性新 key 重试，不丢失清理指针。
+消息 key 为 `image_file_id`。领取和写回均先锁原图，再锁派生记录。成功和失败回写都
+核对领取时的原图键、事件 ETag 和 PROCESSING 状态。即使新旧内容 ETag 相同，过期任务也
+不能写回新原图。多个任务可能复用同一缩略图键，Worker 不再主动删除对象。
 
 ### 并发写入约束
 
@@ -65,7 +65,7 @@ sequenceDiagram
 `{file_uuid}/derivatives/card-thumbnail/{render_version}/{source_etag_hash}.webp`
 
 原图字节不变但缩略图显示算法变化时，必须递增渲染版本。READY 有效性同时比较原图
-ETag 和当前渲染版本；旧版本由 backfill 重新入队，Worker 成功生成新对象后再清理旧对象。
+ETag 和当前渲染版本。旧版本由 backfill 重新入队，无引用的旧对象交由只读对账识别。
 禁止覆盖旧版本的同一个对象 key，否则浏览器、预签名 URL 或对象缓存可能继续返回旧内容。
 
 ## 恢复机制
