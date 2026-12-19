@@ -12,6 +12,7 @@ from app.contexts.imaging.domain import (
     is_current_card_thumbnail_object_key,
     normalize_storage_etag,
 )
+from app.shared.clock import utc_now_naive
 
 from .artifacts import (
     Change,
@@ -206,7 +207,7 @@ def plan(engine: Engine, manifest: Manifest, clients: Connections) -> Plan:
             if (
                 not values["completed_at"]
                 and not values["cancelled_at"]
-                and datetime.fromisoformat(values["expires_at"]) > datetime.now()
+                and datetime.fromisoformat(values["expires_at"]) > utc_now_naive()
             ):
                 raise MigrationError(f"unfinished avatar upload session: {record.id}")
         elif record.values["status"] in {"INITIALIZING", "READY", "COMPLETING"}:

@@ -7,7 +7,6 @@ import signal
 from datetime import timedelta
 
 from app.contexts.imaging.application import ThumbnailTaskProcessor
-from app.contexts.imaging.application.thumbnail_task_processor import utc_now_naive
 from app.contexts.imaging.infrastructure.messaging import (
     KafkaThumbnailTaskPublisher,
     start_thumbnail_task_publisher,
@@ -21,6 +20,7 @@ from app.contexts.imaging.infrastructure.thumbnail import (
 )
 from app.core.config import settings
 from app.core.system.logger import LogLevel, logger
+from app.shared.clock import utc_now_naive
 from app.shared.mq.kafka import KafkaConsumer, KafkaSubscriber
 from app.shared.mq.subscriber import ReceivedMessage, SubscriberDecision
 from app.shared.storage import storage_service_client

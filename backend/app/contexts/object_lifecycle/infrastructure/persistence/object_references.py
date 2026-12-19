@@ -24,6 +24,7 @@ from app.contexts.imaging.infrastructure.persistence import (
 )
 from app.contexts.object_lifecycle.domain import ObjectCleanupCandidate, ObjectOwnerKind
 from app.contexts.object_lifecycle.domain.inventory import ObjectReferences
+from app.shared.clock import utc_now_naive
 
 
 def collect_references(
@@ -118,7 +119,7 @@ def collect_references(
         for a in db.query(AvatarUpload.storage_bucket, AvatarUpload.object_key).filter(
             AvatarUpload.completed_at.is_(None),
             AvatarUpload.cancelled_at.is_(None),
-            AvatarUpload.expires_at > now,
+            AvatarUpload.expires_at > utc_now_naive(),
         )
     )
     return ObjectReferences(counts, expired)

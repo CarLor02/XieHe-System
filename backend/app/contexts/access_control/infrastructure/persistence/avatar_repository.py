@@ -8,6 +8,7 @@ from app.contexts.access_control.application.ports.avatar_repository import (
     AvatarBinding,
 )
 from app.core.system.exceptions import BusinessLogicException, ResourceNotFoundException
+from app.shared.clock import utc_now_naive
 
 from .avatar_models import AvatarContentHistory, AvatarUpload
 from .models import User
@@ -59,7 +60,7 @@ class SqlAlchemyAvatarRepository:
         if row is None or row.upload_id != upload_id:
             raise ResourceNotFoundException("头像上传会话")
         if row.cancelled_at or (
-            not row.completed_at and row.expires_at <= datetime.now()
+            not row.completed_at and row.expires_at <= utc_now_naive()
         ):
             raise BusinessLogicException("头像上传会话已失效，请重新上传")
         return row

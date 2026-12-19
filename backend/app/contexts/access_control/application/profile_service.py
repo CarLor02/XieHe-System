@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.core.system.exceptions import BusinessLogicException, ResourceNotFoundException
+from app.shared.clock import utc_now_naive
 
 from .dto import AccessPrincipal, AvatarUploadSession, UserProfile
 from .ports import AvatarStorage, IdentityRepository
@@ -75,7 +76,7 @@ class ProfileService:
                 bucket=bucket,
                 object_key=object_key,
                 expected_size=size,
-                expires_at=datetime.now()
+                expires_at=utc_now_naive()
                 + timedelta(seconds=settings.STORAGE_PRESIGN_EXPIRES_SECONDS),
             )
         )

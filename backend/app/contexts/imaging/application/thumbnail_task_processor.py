@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Literal
 
 from app.contexts.imaging.application.dto import ThumbnailTaskEvent
@@ -12,12 +12,9 @@ from app.contexts.imaging.application.ports import (
     ThumbnailGenerationGateway,
     ThumbnailTaskRepository,
 )
+from app.shared.clock import utc_now_naive
 
 ThumbnailTaskProcessingOutcome = Literal["ack"]
-
-
-def utc_now_naive() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class ThumbnailTaskProcessor:

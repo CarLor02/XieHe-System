@@ -14,6 +14,7 @@ from app.contexts.access_control.interface.http.v1.dependencies import (
     get_profile_service,
 )
 from app.core.system.exceptions import BusinessLogicException, ResourceNotFoundException
+from app.shared.clock import utc_now_naive
 from app.shared.storage import (
     StorageObjectStat,
     StorageServiceError,
@@ -111,7 +112,7 @@ async def test_avatar_rejects_replaced_expired_and_invalid_sessions(
     with pytest.raises(StorageServiceError):
         await finish(avatars, "second")
     db_session.query(AvatarUpload).filter_by(upload_id="second").one().expires_at = (
-        datetime.now() - timedelta(minutes=1)
+        utc_now_naive() - timedelta(minutes=1)
     )
     db_session.commit()
     with pytest.raises(BusinessLogicException):
@@ -149,7 +150,7 @@ def test_audit_protects_active_and_pending_keys_and_filters_recent_orphans(
             upload_id="active",
             storage_bucket=bucket,
             object_key="pending",
-            expires_at=now + timedelta(minutes=10),
+            expires_at=utc_now_naive() + timedelta(minutes=10),
             expected_size=1,
         )
     )
