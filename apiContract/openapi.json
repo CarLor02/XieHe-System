@@ -3568,6 +3568,17 @@
             ],
             "title": "Description"
           },
+          "expected_annotation_version": {
+            "minimum": 0.0,
+            "title": "Expected Annotation Version",
+            "type": "integer"
+          },
+          "expected_object_key": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Expected Object Key",
+            "type": "string"
+          },
           "file": {
             "format": "binary",
             "title": "File",
@@ -3586,7 +3597,9 @@
           }
         },
         "required": [
-          "file"
+          "file",
+          "expected_object_key",
+          "expected_annotation_version"
         ],
         "title": "Body_replace_image_file_content",
         "type": "object"

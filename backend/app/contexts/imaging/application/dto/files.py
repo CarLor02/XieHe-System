@@ -73,6 +73,8 @@ class ImageInfoUpdate:
 
 @dataclass(frozen=True, slots=True)
 class ImageContentReplacement:
+    expected_object_key: str
+    expected_annotation_version: int
     filename: str
     content_type: str
     content: bytes

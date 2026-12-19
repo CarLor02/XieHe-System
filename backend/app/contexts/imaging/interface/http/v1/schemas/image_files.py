@@ -55,11 +55,13 @@ class ImageFileResponse(BaseModel):
     @classmethod
     def from_detail(cls, detail: ImageDetail) -> ImageFileResponse:
         return cls(
-            **asdict(detail.summary),
+            **(
+                asdict(detail.summary)
+                | {"annotation_version": detail.annotation_version}
+            ),
             patient_gender=detail.patient_gender,
             patient_age=detail.patient_age,
             annotation=detail.annotation,
-            annotation_version=detail.annotation_version,
             annotation_created_at=detail.annotation_created_at,
             annotation_created_by=detail.annotation_created_by,
             annotation_updated_at=detail.annotation_updated_at,

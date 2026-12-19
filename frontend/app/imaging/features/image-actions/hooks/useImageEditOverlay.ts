@@ -10,6 +10,7 @@ import {
   type ImageFile,
 } from '@/services/imageServices/imageFileService';
 import { createLogger } from '@/lib/logger';
+import { getApiErrorStatus } from '@xiehe/api-client';
 import { EXAM_TYPES } from '@xiehe/imaging-core/image-files';
 
 const logger = createLogger(
@@ -324,7 +325,13 @@ export function useImageEditOverlay({
           )
         : current.currentFile;
 
+      if (current.imageFile.annotation_version === undefined) {
+        alert('无法确认标注版本，请刷新后重新编辑');
+        return;
+      }
       await replaceImageFileContent(current.imageFile.id, replacementFile, {
+        expected_object_key: current.imageFile.object_key,
+        expected_annotation_version: current.imageFile.annotation_version,
         description: current.examType || null,
         team_ids: current.teamIds,
       });
@@ -333,6 +340,12 @@ export function useImageEditOverlay({
       closeEditOverlay();
       reloadImages();
     } catch (error) {
+      if (getApiErrorStatus(error) === 409) {
+        closeEditOverlay();
+        reloadImages();
+        alert('影像或标注已被更新，已重新加载列表，请打开最新影像后再编辑。');
+        return;
+      }
       logger.error('Failed to replace image content:', error);
       alert('保存失败，请重试');
     } finally {

@@ -4102,6 +4102,10 @@ export type components = {
         Body_replace_image_file_content: {
             /** Description */
             description?: string | null;
+            /** Expected Annotation Version */
+            expected_annotation_version: number;
+            /** Expected Object Key */
+            expected_object_key: string;
             /**
              * File
              * Format: binary

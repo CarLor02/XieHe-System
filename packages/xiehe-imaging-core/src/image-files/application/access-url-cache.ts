@@ -38,11 +38,11 @@ export interface ImageAccessUrlCache {
 }
 
 function getFileVersion(file: ImageAccessIdentity): string {
-  if (file.storageEtag) return file.storageEtag;
-  if (file.storageBucket && file.objectKey) {
-    return `${file.storageBucket}:${file.objectKey}`;
-  }
-  return file.fileUuid;
+  return JSON.stringify([
+    file.storageBucket,
+    file.objectKey ?? file.fileUuid,
+    file.storageEtag,
+  ]);
 }
 
 function getCacheKey(file: ImageAccessIdentity): string {

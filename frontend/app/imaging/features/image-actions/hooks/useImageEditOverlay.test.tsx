@@ -37,6 +37,7 @@ function makeImageFile(overrides: Partial<ImageFile> = {}): ImageFile {
     storage_bucket: 'medical-image-files',
     object_key: 'objects/xray.png',
     storage_etag: 'etag-1',
+    annotation_version: 7,
     uploaded_by: 7,
     patient_id: 3,
     description: '正位X光片',
@@ -354,7 +355,12 @@ it('asks for confirmation and replaces the same image content after crop', async
   expect(mockReplaceImageFileContent).toHaveBeenCalledWith(
     1,
     expect.any(File),
-    { description: '正位X光片', team_ids: [11] }
+    {
+      expected_object_key: 'objects/xray.png',
+      expected_annotation_version: 7,
+      description: '正位X光片',
+      team_ids: [11],
+    }
   );
   expect(replacedFile.size).toBe(croppedBlob.size);
   expect(reloadImages).toHaveBeenCalledTimes(1);

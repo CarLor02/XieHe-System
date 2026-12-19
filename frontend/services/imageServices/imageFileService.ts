@@ -145,10 +145,20 @@ export function renameImageFile(
 export function replaceImageFileContent(
   fileId: number,
   file: File,
-  options: { description?: string | null; team_ids?: number[] } = {}
+  options: {
+    expected_object_key: string;
+    expected_annotation_version: number;
+    description?: string | null;
+    team_ids?: number[];
+  }
 ): Promise<ImageFile> {
   const formData = new FormData();
   formData.append('file', file);
+  formData.append('expected_object_key', options.expected_object_key);
+  formData.append(
+    'expected_annotation_version',
+    String(options.expected_annotation_version)
+  );
   if (options.description !== undefined) {
     formData.append('description', options.description ?? '');
   }

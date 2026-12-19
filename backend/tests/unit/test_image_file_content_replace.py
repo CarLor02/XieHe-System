@@ -197,6 +197,8 @@ async def test_replace_image_content_keeps_id_and_clears_annotations() -> None:
         301,
         ImageAccessActor(user_id=31),
         ImageContentReplacement(
+            expected_object_key="file-301/original.png",
+            expected_annotation_version=1,
             filename="edited.png",
             content_type="image/png",
             content=uploaded_bytes,

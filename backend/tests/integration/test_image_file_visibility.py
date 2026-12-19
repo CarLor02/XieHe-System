@@ -608,8 +608,11 @@ async def test_team_admin_can_replace_visible_team_member_image(
         "stat_object",
         stat_uploaded(b"team-admin-edited", "team-admin-etag"),
     )
+    current = db_session.get(ImageFile, 2)
     result = await replace_image_file_content(
         2,
+        expected_object_key=current.object_key,
+        expected_annotation_version=current.annotation_version,
         file=FakeUploadFile(content=b"team-admin-edited"),
         description=None,
         team_ids=None,
@@ -649,8 +652,11 @@ async def test_system_admin_can_replace_any_image(
         "stat_object",
         stat_uploaded(b"system-admin-edited", "system-admin-etag"),
     )
+    current = db_session.get(ImageFile, 4)
     result = await replace_image_file_content(
         4,
+        expected_object_key=current.object_key,
+        expected_annotation_version=current.annotation_version,
         file=FakeUploadFile(content=b"system-admin-edited"),
         description=None,
         team_ids=None,
@@ -822,4 +828,46 @@ def test_batch_exam_type_update_rolls_back_when_any_image_is_not_visible(
         .filter(ImageAnnotationRevision.image_file_id == 1)
         .count()
         == 0
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["annotation", "object_key", "bad_size"])
+async def test_replacement_rechecks_after_upload(
+    db_session, test_session_factory, monkeypatch, change
+):
+    async def put(**kwargs):
+        if change != "bad_size":
+            with test_session_factory() as concurrent:
+                image = concurrent.get(ImageFile, 1)
+                if change == "annotation":
+                    image.annotation_version += 1
+                else:
+                    image.object_key = "other.png"
+                concurrent.commit()
+        return {"etag": "ok"}
+
+    monkeypatch.setattr(storage_service_client, "put_object", put)
+    monkeypatch.setattr(
+        storage_service_client,
+        "stat_object",
+        stat_uploaded(b"" if change == "bad_size" else b"edited-image", "ok"),
+    )
+    image = db_session.get(ImageFile, 1)
+    old_key = image.object_key
+    with pytest.raises(HTTPException) as exc:
+        await replace_image_file_content(
+            1,
+            file=FakeUploadFile(),
+            expected_object_key=old_key,
+            expected_annotation_version=image.annotation_version,
+            description=None,
+            team_ids=None,
+            current_user=current_user(99, system_admin=True),
+            service=get_image_file_command_service(db_session),
+        )
+    assert exc.value.status_code == (502 if change == "bad_size" else 409)
+    assert db_session.query(ImageFileContentHistory).count() == 0
+    assert db_session.get(ImageFile, 1).object_key == (
+        "other.png" if change == "object_key" else old_key
     )

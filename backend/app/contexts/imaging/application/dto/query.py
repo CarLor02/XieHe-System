@@ -47,6 +47,7 @@ class ImageSummary:
     created_at: datetime
     uploaded_at: datetime | None
     has_annotation: bool
+    annotation_version: int = 0
 
 
 @dataclass(frozen=True, slots=True)

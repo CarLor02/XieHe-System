@@ -24,6 +24,12 @@ describe('image access URL cache', () => {
     expect(cache.get(file)).toBeNull();
   });
 
+  it('does not reuse a signed URL for a different key with the same ETag', () => {
+    const cache = createImageAccessUrlCache();
+    cache.set({ ...file, objectKey: 'old' }, { url: 'signed', expiresIn: 120 });
+    expect(cache.get({ ...file, objectKey: 'new' })).toBeNull();
+  });
+
   it('loads only misses and merges partial batch results', async () => {
     const cache = createImageAccessUrlCache({ now: () => 1_000_000 });
     cache.set(file, { url: 'cached', expiresIn: 120 });

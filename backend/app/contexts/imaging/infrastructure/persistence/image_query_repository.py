@@ -46,6 +46,7 @@ _SUMMARY_COLUMNS = (
     ImageFile.created_at,
     ImageFile.uploaded_at,
     ImageFile.has_annotation,
+    ImageFile.annotation_version,
 )
 
 
@@ -88,6 +89,7 @@ def image_summary(
         created_at=image.created_at,
         uploaded_at=image.uploaded_at,
         has_annotation=bool(image.has_annotation),
+        annotation_version=int(image.annotation_version or 0),
     )
 
 

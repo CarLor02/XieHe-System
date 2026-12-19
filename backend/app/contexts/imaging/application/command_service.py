@@ -191,8 +191,7 @@ class ImageFileCommandService:
         if not replacement.content:
             raise InvalidImageOperationError("替换文件不能为空")
         bucket = str(image.storage_bucket)
-        previous_key = str(image.object_key)
-        version = int(image.annotation_version or 0)
+        self._require_current_content(image, replacement)
         object_key = build_storage_object_key(image.file_uuid, uuid4(), filename)
         # 上传不持有数据库锁。只重试引用切换，不能重复创建对象。
         self._repository.rollback()
@@ -226,8 +225,6 @@ class ImageFileCommandService:
                     content_type=content_type,
                     source_etag=etag,
                     bucket=bucket,
-                    previous_key=previous_key,
-                    version=version,
                     object_key=object_key,
                     uploaded_at=uploaded_at,
                 ),
@@ -240,6 +237,18 @@ class ImageFileCommandService:
         await self._thumbnails.publish_after_commit(thumbnail_event)
         return ImageMutationResult(self._repository.get_detail(image))
 
+    @staticmethod
+    def _require_current_content(
+        image: ImageFileRecord, replacement: ImageContentReplacement
+    ) -> None:
+        if (
+            image.object_key != replacement.expected_object_key
+            or image.annotation_version != replacement.expected_annotation_version
+        ):
+            raise InvalidImageOperationError(
+                "影像或标注已变化，请刷新后重新编辑", status_code=409
+            )
+
     def _persist_replacement(
         self,
         *,
@@ -250,8 +259,6 @@ class ImageFileCommandService:
         content_type: str,
         source_etag: str,
         bucket: str,
-        previous_key: str,
-        version: int,
         object_key: str,
         uploaded_at: datetime,
     ) -> tuple[ImageFileRecord, ThumbnailTaskEvent | None]:
@@ -260,13 +267,10 @@ class ImageFileCommandService:
         )
         if image is None:
             raise ImageFileNotFoundError
-        if (
-            image.storage_bucket != bucket
-            or image.object_key != previous_key
-            or int(image.annotation_version or 0) != version
-        ):
+        self._require_current_content(image, replacement)
+        if image.storage_bucket != bucket:
             raise InvalidImageOperationError(
-                "影像或标注已变化，请刷新后重新编辑", status_code=409
+                "影像存储已变化，请刷新后重新编辑", status_code=409
             )
         self._repository.archive_content(
             image,

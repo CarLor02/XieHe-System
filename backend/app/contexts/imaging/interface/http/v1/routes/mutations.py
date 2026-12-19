@@ -124,6 +124,8 @@ def delete_image_file(
 async def replace_image_file_content(
     file_id: int,
     file: UploadFile = File(...),
+    expected_object_key: str = Form(..., min_length=1, max_length=500),
+    expected_annotation_version: int = Form(..., ge=0),
     description: str | None = Form(None),
     team_ids: str | None = Form(None),
     current_user: CurrentUserPayload = Depends(get_current_active_user),
@@ -135,6 +137,8 @@ async def replace_image_file_content(
             file_id,
             image_access_actor(current_user),
             ImageContentReplacement(
+                expected_object_key=expected_object_key,
+                expected_annotation_version=expected_annotation_version,
                 filename=file.filename or "",
                 content_type=file.content_type or "",
                 content=await file.read(),
