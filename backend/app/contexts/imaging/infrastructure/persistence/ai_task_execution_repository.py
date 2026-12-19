@@ -166,6 +166,15 @@ class SqlAlchemyAiTaskExecutionRepository:
             or source.get("source_annotation_version") != image.annotation_version
             or source.get("source_description") != image.description
         ):
+            # 单独更改检查类型不会重设 PROCESSING。只释放本任务仍占用的原版本。
+            if (
+                task.status == AITaskStatusEnum.RUNNING
+                and not image.is_deleted
+                and image.status == ImageFileStatusEnum.PROCESSING
+                and source.get("source_object_key") == image.object_key
+                and source.get("source_annotation_version") == image.annotation_version
+            ):
+                image.status = ImageFileStatusEnum.UPLOADED
             task.status = AITaskStatusEnum.CANCELLED
             task.completed_at = datetime.now()
             task.error_message = "原图或标注已变化，已取消旧测量任务"

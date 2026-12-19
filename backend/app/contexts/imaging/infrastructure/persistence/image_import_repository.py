@@ -168,8 +168,12 @@ class SqlAlchemyImageImportRepository:
                 .filter(
                     ImageFile.id == item.image_file_id, ImageFile.is_deleted.is_(False)
                 )
-                .one()
+                .one_or_none()
             )
+            if image is None:
+                raise InvalidImageOperationError(
+                    "影像已删除，无法创建测量任务", status_code=409
+                )
             task = AITask(
                 task_id=uuid.uuid4().hex,
                 image_file_id=item.image_file_id,

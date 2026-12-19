@@ -222,3 +222,66 @@ def _owner() -> User:
         real_name="缩略图并发测试",
         status="active",
     )
+
+
+def test_old_thumbnail_cannot_publish_after_same_etag_replacement(test_session_factory):
+    from datetime import datetime
+
+    from app.contexts.imaging.application.dto import (
+        ThumbnailGenerationResult,
+        ThumbnailTaskEvent,
+    )
+    from app.contexts.imaging.infrastructure.persistence.repositories import (
+        SqlAlchemyThumbnailTaskRepository,
+    )
+
+    with test_session_factory() as db:
+        image = _image(1201)
+        db.add_all([_owner(), image])
+        db.flush()
+        scheduled = SqlAlchemyThumbnailSchedulingRepository(db).upsert_pending(
+            cast(ImageFileRecord, image)
+        )
+        assert scheduled is not None
+        task = ThumbnailTaskEvent(
+            "image.thumbnail.generate.requested",
+            1,
+            scheduled.id,
+            image.id,
+            image.storage_etag,
+        )
+        db.commit()
+    worker = SqlAlchemyThumbnailTaskRepository(test_session_factory)
+    source = worker.claim(task, now=datetime.now(), lease_seconds=30)
+    assert source
+    with test_session_factory() as db:
+        image = db.get(ImageFile, 1201)
+        image.object_key = "new.png"
+        SqlAlchemyThumbnailSchedulingRepository(db).upsert_pending(
+            cast(ImageFileRecord, image)
+        )
+        db.commit()
+    current = worker.claim(task, now=datetime.now(), lease_seconds=30)
+    assert current and current.source_object_key != source.source_object_key
+    result = ThumbnailGenerationResult(
+        "etag-1201",
+        "medical-image-files",
+        "thumbnail.webp",
+        "thumb",
+        "image/webp",
+        320,
+        480,
+        32,
+    )
+    assert not worker.mark_ready(
+        task, result, source_object_key=source.source_object_key
+    )
+    worker.mark_failed(
+        task,
+        source_object_key=source.source_object_key,
+        error="late",
+        transient=False,
+        max_retries=1,
+        now=datetime.now(),
+    )
+    assert worker.mark_ready(task, result, source_object_key=current.source_object_key)
