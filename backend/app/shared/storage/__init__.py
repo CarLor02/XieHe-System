@@ -1,12 +1,6 @@
-"""Shared infrastructure for the internal object-storage service."""
+"""对象存储的进程生命周期和分片签名。"""
 
-from .client import StorageServiceClient, storage_service_client
-from .exceptions import StorageServiceError
-from .models import StorageObjectStat
+from .client import client_config, storage_clients
+from .multipart import create_presigned_parts
 
-__all__ = [
-    "StorageObjectStat",
-    "StorageServiceClient",
-    "StorageServiceError",
-    "storage_service_client",
-]
+__all__ = ["client_config", "create_presigned_parts", "storage_clients"]

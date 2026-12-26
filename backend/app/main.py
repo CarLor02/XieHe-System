@@ -57,16 +57,17 @@ from app.core.system.exceptions import (
 from app.core.system.request_context import request_id_var
 from app.shared.logging import LogLevel, logger
 from app.shared.redis import RedisStateUnavailable, state_redis
-from app.shared.storage import storage_service_client
+from app.shared.storage import storage_clients
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """
-    应用生命周期管理
+    async with storage_clients.open(avatars=True, ai=True), application_services():
+        yield
 
-    在应用启动和关闭时执行必要的初始化和清理工作。
-    """
+
+@asynccontextmanager
+async def application_services() -> AsyncGenerator[None, None]:
     # 初始化数据库连接
     from app.shared.database import db_manager
 
@@ -87,7 +88,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         import asyncio
 
-        await storage_service_client.start()
         await start_ai_measurement_client()
         asyncio.create_task(start_object_cleanup_scheduler())
     except Exception as e:
@@ -117,7 +117,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await stop_ai_task_publisher()
         await stop_thumbnail_task_publisher()
         await stop_ai_measurement_client()
-        await storage_service_client.stop()
         logger.emit_event(LogLevel.INFO, message="✅ 内部HTTP客户端已关闭")
     except Exception as e:
         logger.emit_event(LogLevel.ERROR, message="❌ 内部HTTP客户端关闭失败", error=e)

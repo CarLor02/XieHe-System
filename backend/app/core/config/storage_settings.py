@@ -10,14 +10,18 @@ from .base import BaseAppSettings
 
 
 class StorageSettings(BaseAppSettings):
-    """Settings for temporary files, storage-service, buckets, and upload limits."""
+    """Settings for temporary files, S3 endpoints, buckets, and upload limits."""
 
     TEMP_DIR: str = "./temp"
-    STORAGE_SERVICE_URL: str = "http://storage-service:8090"
-    STORAGE_SERVICE_TOKEN: str = "dev-storage-service-token"
-    STORAGE_SERVICE_TIMEOUT: float = 30.0
-    STORAGE_PRESIGN_EXPIRES_SECONDS: int = 900
-    STORAGE_MULTIPART_PART_SIZE: int = 8 * 1024 * 1024
+    STORAGE_ENDPOINT: str = "http://127.0.0.1:9000"
+    MINIO_REGION: str = "us-east-1"
+    MINIO_PUBLIC_ENDPOINT: str = "http://localhost:3030"
+    STORAGE_AI_ENDPOINT: str = "http://localhost:3030"
+    STORAGE_ACCESS_KEY: str = Field("", repr=False)
+    STORAGE_SECRET_KEY: str = Field("", repr=False)
+    STORAGE_READ_TIMEOUT: float = Field(30.0, gt=0)
+    STORAGE_PRESIGN_EXPIRES_SECONDS: int = Field(900, ge=60, le=3600)
+    STORAGE_MULTIPART_PART_SIZE: int = Field(8 * 1024 * 1024, ge=5 * 1024 * 1024)
     IMAGE_UPLOAD_COMPLETION_LEASE_SECONDS: int = 60
     OBJECT_CLEANUP_DRY_RUN: bool = True
     OBJECT_RETENTION_DAYS: int = Field(default=45, ge=1)

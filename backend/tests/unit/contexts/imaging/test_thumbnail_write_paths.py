@@ -210,9 +210,6 @@ class CancellingCreateStorage:
         self.repository = repository
         self.abort_calls = 0
 
-    async def ensure_bucket(self, _bucket: str) -> None:
-        return None
-
     async def create_multipart_upload(self, **_kwargs: Any) -> MultipartUpload:
         assert self.repository.session is not None
         # Simulate a newer request cancelling this session while MinIO is creating

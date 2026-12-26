@@ -123,15 +123,14 @@ class ImageUploadSessionService:
 
         multipart = None
         try:
-            await self._storage.ensure_bucket(self.configuration.bucket)
             multipart = await self._storage.create_multipart_upload(
                 bucket=self.configuration.bucket,
                 object_key=object_key,
                 content_type=spec.mime_type,
+                # 原文件名保留在数据库，S3 元数据只能使用 ASCII。
                 metadata={
                     "upload-session-id": session_id,
                     "file-uuid": file_uuid,
-                    "original-filename": spec.filename,
                     "file-hash": spec.file_hash or "",
                 },
                 part_count=max(1, math.ceil(spec.size / self.configuration.part_size)),

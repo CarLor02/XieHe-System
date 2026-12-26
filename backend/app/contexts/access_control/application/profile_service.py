@@ -65,7 +65,7 @@ class ProfileService:
             bucket=bucket,
             object_key=object_key,
             content_type=mime_type,
-            metadata={"user-id": str(user_id), "original-filename": filename},
+            metadata={"user-id": str(user_id)},
             part_count=max(1, math.ceil(size / part_size)),
             expires_in=settings.STORAGE_PRESIGN_EXPIRES_SECONDS,
         )

@@ -1,4 +1,4 @@
-"""Pillow-based thumbnail generator using the internal storage service."""
+"""基于影像对象存储端口生成缩略图。"""
 
 from __future__ import annotations
 
@@ -13,16 +13,16 @@ from app.contexts.imaging.application.dto import (
     ThumbnailGenerationResult,
     ThumbnailGenerationSource,
 )
-from app.contexts.imaging.application.errors import ThumbnailGenerationError
+from app.contexts.imaging.application.errors import (
+    ObjectStorageObjectNotFoundError,
+    ObjectStorageUnavailableError,
+    ThumbnailGenerationError,
+)
+from app.contexts.imaging.application.ports import ObjectStorage
 from app.contexts.imaging.domain import (
     build_card_thumbnail_object_key,
     normalize_storage_etag,
     supports_card_thumbnail,
-)
-from app.shared.storage import (
-    StorageServiceClient,
-    StorageServiceError,
-    storage_service_client,
 )
 
 from .display_mapping import map_to_thumbnail_display_image
@@ -32,7 +32,7 @@ _WEBP_QUALITY = 80
 
 
 class PillowThumbnailGenerationGateway:
-    def __init__(self, client: StorageServiceClient = storage_service_client) -> None:
+    def __init__(self, client: ObjectStorage) -> None:
         self._client = client
 
     async def generate(
@@ -47,7 +47,7 @@ class PillowThumbnailGenerationGateway:
                 bucket=source.source_bucket,
                 object_key=source.source_object_key,
             )
-        except StorageServiceError as exc:
+        except (ObjectStorageUnavailableError, ObjectStorageObjectNotFoundError) as exc:
             raise ThumbnailGenerationError(str(exc), transient=True) from exc
         source_etag = normalize_storage_etag(stat.etag)
         expected_etag = normalize_storage_etag(source.expected_source_etag)
@@ -66,7 +66,10 @@ class PillowThumbnailGenerationGateway:
                     object_key=source.source_object_key,
                     destination=original,
                 )
-            except StorageServiceError as exc:
+            except (
+                ObjectStorageUnavailableError,
+                ObjectStorageObjectNotFoundError,
+            ) as exc:
                 raise ThumbnailGenerationError(str(exc), transient=True) from exc
             original.seek(0)
             try:
@@ -93,14 +96,13 @@ class PillowThumbnailGenerationGateway:
                 data=payload,
                 content_type="image/webp",
             )
-        except StorageServiceError as exc:
+        except (ObjectStorageUnavailableError, ObjectStorageObjectNotFoundError) as exc:
             raise ThumbnailGenerationError(str(exc), transient=True) from exc
-        etag = write_result.get("etag")
         return ThumbnailGenerationResult(
             source_storage_etag=source_etag,
             storage_bucket=source.source_bucket,
             object_key=object_key,
-            storage_etag=str(etag) if etag is not None else None,
+            storage_etag=write_result.etag,
             mime_type="image/webp",
             width=width,
             height=height,

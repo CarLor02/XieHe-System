@@ -48,7 +48,7 @@ class ObjectStorageUnavailableError(ImagingApplicationError):
 
 
 class ObjectStorageObjectNotFoundError(ImagingApplicationError):
-    """The storage service is reachable, but the requested object is absent."""
+    """对象存储可达，但目标对象不存在。"""
 
 
 class DatasetExportTeamResolutionError(ImagingApplicationError):

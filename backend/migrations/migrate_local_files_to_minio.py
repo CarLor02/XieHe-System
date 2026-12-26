@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy legacy local upload files into MinIO through the storage service.
+"""Copy legacy local upload files into MinIO using the S3 SDK.
 
 Run after `alembic upgrade head`. The Alembic migration strips the old
 `completed/` prefix into `image_files.object_key`; this script therefore looks
@@ -11,11 +11,12 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+from contextlib import ExitStack
 from pathlib import Path
-from urllib.parse import quote
 
-import requests
+import boto3
 from sqlalchemy import create_engine, text
+from stellarmesh_objectstorage import Client, ClientConfig
 
 
 def parse_args() -> argparse.Namespace:
@@ -30,12 +31,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--backup-dir", required=True)
     parser.add_argument(
-        "--storage-service-url",
-        default=os.getenv("STORAGE_SERVICE_URL", "http://storage-service:8090"),
-    )
-    parser.add_argument(
-        "--storage-service-token",
-        default=os.getenv("STORAGE_SERVICE_TOKEN", "dev-storage-service-token"),
+        "--endpoint", default=os.getenv("STORAGE_ENDPOINT", "http://minio:9000")
     )
     parser.add_argument(
         "--bucket", default=os.getenv("IMAGE_FILE_BUCKET", "medical-image-files")
@@ -60,26 +56,6 @@ def backup_uploads(uploads_dir: Path, backup_dir: Path, dry_run: bool) -> None:
     print(f"backup created: {target}")
 
 
-def storage_headers(token: str) -> dict[str, str]:
-    return {"X-Storage-Service-Token": token}
-
-
-def upload_file(
-    service_url: str, token: str, bucket: str, object_key: str, file_path: Path
-) -> dict:
-    encoded_key = quote(object_key, safe="/")
-    url = f"{service_url.rstrip('/')}/objects/{bucket}/{encoded_key}"
-    with file_path.open("rb") as handle:
-        response = requests.put(
-            url, headers=storage_headers(token), data=handle, timeout=300
-        )
-    response.raise_for_status()
-    payload = response.json()
-    if isinstance(payload, dict) and "code" in payload and "data" in payload:
-        return payload.get("data") or {}
-    return payload
-
-
 def find_local_file(uploads_dir: Path, object_key: str) -> Path | None:
     candidates = [
         uploads_dir / "completed" / object_key,
@@ -98,7 +74,8 @@ def main() -> int:
     backup_uploads(uploads_dir, backup_dir, args.dry_run)
 
     engine = create_engine(args.database_url)
-    with engine.begin() as conn:
+    with engine.begin() as conn, ExitStack() as stack:
+        clients: dict[str, Client] = {}
         rows = (
             conn.execute(
                 text(
@@ -129,12 +106,21 @@ def main() -> int:
                 print(f"[dry-run] would upload {file_path} -> {bucket}/{object_key}")
                 continue
 
-            result = upload_file(
-                args.storage_service_url,
-                args.storage_service_token,
-                bucket,
-                object_key,
-                file_path,
+            if bucket not in clients:
+                config = ClientConfig(
+                    bucket=bucket,
+                    region=os.getenv("MINIO_REGION", "us-east-1"),
+                    endpoint=args.endpoint,
+                    use_path_style=True,
+                    read_timeout=300,
+                )
+                session = boto3.Session(
+                    aws_access_key_id=os.environ["STORAGE_ACCESS_KEY"],
+                    aws_secret_access_key=os.environ["STORAGE_SECRET_KEY"],
+                )
+                clients[bucket] = stack.enter_context(Client(config, session=session))
+            result = clients[bucket].upload_file(
+                object_key, file_path, content_type="application/octet-stream"
             )
             conn.execute(
                 text(
@@ -145,7 +131,11 @@ def main() -> int:
                     WHERE id = :id
                     """
                 ),
-                {"bucket": bucket, "etag": result.get("etag"), "id": row["id"]},
+                {
+                    "bucket": bucket,
+                    "etag": result.etag.strip('"') if result.etag else None,
+                    "id": row["id"],
+                },
             )
             migrated += 1
             print(f"[ok] image_files.id={row['id']} -> {bucket}/{object_key}")

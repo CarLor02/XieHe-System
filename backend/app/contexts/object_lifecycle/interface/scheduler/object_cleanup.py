@@ -12,7 +12,7 @@ from app.contexts.object_lifecycle.infrastructure.persistence import (
     SqlAlchemyObjectCleanupRepository,
 )
 from app.contexts.object_lifecycle.infrastructure.storage import (
-    StorageServiceObjectDeletionGateway,
+    S3ObjectDeletionGateway,
 )
 from app.core.config import settings
 from app.shared.database import SessionLocal
@@ -46,7 +46,7 @@ async def cleanup_soft_deleted_objects() -> None:
     try:
         service = CleanupExpiredObjectsService(
             SqlAlchemyObjectCleanupRepository(db),
-            StorageServiceObjectDeletionGateway(),
+            S3ObjectDeletionGateway(),
             ObjectRetentionPolicy(settings.OBJECT_RETENTION_DAYS),
         )
         result = await service.run(

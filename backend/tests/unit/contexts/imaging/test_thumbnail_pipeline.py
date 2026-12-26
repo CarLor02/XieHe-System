@@ -13,6 +13,8 @@ from app.contexts.imaging.application import (
     ThumbnailTaskProcessor,
 )
 from app.contexts.imaging.application.dto import (
+    ObjectWriteResult,
+    StoredObject,
     ThumbnailGenerationResult,
     ThumbnailGenerationSource,
     ThumbnailTaskEvent,
@@ -28,7 +30,6 @@ from app.contexts.imaging.infrastructure.thumbnail import (
 from app.contexts.imaging.infrastructure.thumbnail.display_mapping import (
     map_to_thumbnail_display_image,
 )
-from app.shared.storage import StorageObjectStat
 
 
 def _event() -> ThumbnailTaskEvent:
@@ -142,22 +143,19 @@ class FakeStorageClient:
         self.payload = payload
         self.uploaded: bytes | None = None
 
-    async def stat_object(self, **_kwargs: Any) -> StorageObjectStat:
-        return StorageObjectStat(
-            bucket="images",
-            object_key="original.png",
+    async def stat_object(self, **_kwargs: Any) -> StoredObject:
+        return StoredObject(
             size=len(self.payload),
             etag="source-v1",
-            content_type="image/png",
             metadata={},
         )
 
     async def download_object_to(self, *, destination: Any, **_kwargs: Any) -> None:
         destination.write(self.payload)
 
-    async def put_object(self, *, data: bytes, **_kwargs: Any) -> dict[str, str]:
+    async def put_object(self, *, data: bytes, **_kwargs: Any) -> ObjectWriteResult:
         self.uploaded = data
-        return {"etag": "thumb-v1"}
+        return ObjectWriteResult(etag="thumb-v1")
 
     async def delete_object(self, **_kwargs: Any) -> None:
         return None

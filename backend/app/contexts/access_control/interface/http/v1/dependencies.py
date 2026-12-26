@@ -16,8 +16,8 @@ from app.contexts.access_control.application import (
 )
 from app.contexts.access_control.infrastructure import (
     BcryptPasswordHasher,
+    S3AvatarStorage,
     SqlAlchemyIdentityRepository,
-    StorageServiceAvatarStorage,
     security_manager,
 )
 from app.contexts.access_control.infrastructure.persistence import (
@@ -54,7 +54,7 @@ def get_user_management_service(
 def get_profile_service(db: Session = Depends(get_db)) -> ProfileService:
     return ProfileService(
         SqlAlchemyIdentityRepository(db),
-        StorageServiceAvatarStorage(),
+        S3AvatarStorage(),
         SqlAlchemyAvatarRepository(db),
     )
 

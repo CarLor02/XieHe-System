@@ -1,5 +1,5 @@
 """Object lifecycle storage adapters."""
 
-from .storage_service_gateway import StorageServiceObjectDeletionGateway
+from .object_deletion_gateway import S3ObjectDeletionGateway
 
-__all__ = ["StorageServiceObjectDeletionGateway"]
+__all__ = ["S3ObjectDeletionGateway"]

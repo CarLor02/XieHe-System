@@ -15,6 +15,7 @@ from app.contexts.imaging.infrastructure.messaging import (
 from app.contexts.imaging.infrastructure.persistence.repositories import (
     SqlAlchemyThumbnailTaskRepository,
 )
+from app.contexts.imaging.infrastructure.storage import S3ObjectStorage
 from app.contexts.imaging.infrastructure.thumbnail import (
     PillowThumbnailGenerationGateway,
 )
@@ -23,7 +24,7 @@ from app.shared.clock import utc_now_naive
 from app.shared.logging import LogLevel, logger
 from app.shared.mq.kafka import KafkaConsumer, KafkaSubscriber
 from app.shared.mq.subscriber import ReceivedMessage, SubscriberDecision
-from app.shared.storage import storage_service_client
+from app.shared.storage import storage_clients
 
 
 class ThumbnailTaskMessageHandler:
@@ -38,7 +39,7 @@ class ThumbnailTaskMessageHandler:
 async def _run_subscriber(index: int, stop_event: asyncio.Event) -> None:
     processor = ThumbnailTaskProcessor(
         SqlAlchemyThumbnailTaskRepository(),
-        PillowThumbnailGenerationGateway(),
+        PillowThumbnailGenerationGateway(S3ObjectStorage()),
         lease_seconds=settings.THUMBNAIL_PROCESSING_LEASE_SECONDS,
         max_retries=settings.THUMBNAIL_MAX_RETRIES,
     )
@@ -91,12 +92,16 @@ async def _run_requeue_scanner(stop_event: asyncio.Event) -> None:
 
 
 async def run_worker() -> None:
+    async with storage_clients.open():
+        await _run_worker()
+
+
+async def _run_worker() -> None:
     concurrency = max(1, settings.THUMBNAIL_WORKER_CONCURRENCY)
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signal_name in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(signal_name, stop_event.set)
-    await storage_service_client.start()
     await start_thumbnail_task_publisher()
     logger.emit_event(
         LogLevel.INFO,
@@ -109,7 +114,6 @@ async def run_worker() -> None:
         )
     finally:
         await stop_thumbnail_task_publisher()
-        await storage_service_client.stop()
 
 
 def main() -> None:

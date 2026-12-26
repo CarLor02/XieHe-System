@@ -6,6 +6,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
+from stellarmesh_objectstorage import StorageError
 
 from app.contexts.access_control.application import (
     AccessPrincipal,
@@ -16,7 +17,6 @@ from app.contexts.access_control.application import (
 from app.contexts.access_control.domain import AuthenticatedIdentity
 from app.core.system.response import ApiResponse, success_response
 from app.shared.logging import LogLevel, logger
-from app.shared.storage import StorageServiceError
 
 from ..dependencies import (
     get_authentication_service,
@@ -222,7 +222,7 @@ async def create_avatar_upload_session(
             size=request.size,
             mime_type=request.mime_type,
         )
-    except StorageServiceError as exc:
+    except StorageError as exc:
         logger.emit_event(LogLevel.ERROR, message="创建头像上传会话失败", error=exc)
         raise HTTPException(status_code=502, detail="对象存储服务不可用") from exc
     response = AvatarUploadSessionResponse(
@@ -254,7 +254,7 @@ async def complete_avatar_upload(
             upload_id=request.upload_id,
             parts=[part.model_dump() for part in request.parts],
         )
-    except StorageServiceError as exc:
+    except StorageError as exc:
         logger.emit_event(LogLevel.ERROR, message="完成头像上传失败", error=exc)
         raise HTTPException(status_code=502, detail="对象存储服务不可用") from exc
     return success_response(

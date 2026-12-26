@@ -26,9 +26,10 @@ from app.contexts.imaging.infrastructure.persistence.repositories import (
     SqlAlchemyThumbnailSchedulingRepository,
     SqlAlchemyUploadSessionRepository,
 )
-from app.contexts.imaging.infrastructure.storage import StorageServiceObjectStorage
+from app.contexts.imaging.infrastructure.storage import S3ObjectStorage
 from app.core.config import settings
 from app.shared.database import SessionLocal
+from app.shared.storage import storage_clients
 
 
 def positive_int(value: str) -> int:
@@ -51,6 +52,11 @@ def parse_args() -> argparse.Namespace:
 
 
 async def run(args: argparse.Namespace) -> int:
+    async with storage_clients.open():
+        return await _run(args)
+
+
+async def _run(args: argparse.Namespace) -> int:
     db = SessionLocal()
     upload_repository = SqlAlchemyUploadSessionRepository(db)
     import_repository = SqlAlchemyImageImportRepository(db)
@@ -59,7 +65,7 @@ async def run(args: argparse.Namespace) -> int:
         SqlAlchemyThumbnailSchedulingRepository(db),
         thumbnail_publisher,
     )
-    storage = StorageServiceObjectStorage()
+    storage = S3ObjectStorage()
     session_service = ImageUploadSessionService(
         upload_repository,
         ImageVisibilityApplicationService(SqlAlchemyImageVisibilityRepository(db)),

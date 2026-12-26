@@ -1,9 +1,17 @@
 """通过真实会话和用户记录验证头像版本边界。"""
 
 from datetime import datetime, timedelta
-from unittest.mock import AsyncMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
+from stellarmesh_objectstorage import (
+    AsyncClient,
+    NotFoundError,
+    ObjectInfo,
+    StorageError,
+    WriteResult,
+)
 
 from app.contexts.access_control.infrastructure.persistence import (
     AvatarContentHistory,
@@ -15,17 +23,25 @@ from app.contexts.access_control.interface.http.v1.dependencies import (
 )
 from app.core.system.exceptions import BusinessLogicException, ResourceNotFoundException
 from app.shared.clock import utc_now_naive
-from app.shared.storage import (
-    StorageObjectStat,
-    StorageServiceError,
-    storage_service_client,
-)
+from app.shared.storage import storage_clients
 
 pytestmark = pytest.mark.database
 
 
 @pytest.fixture
-def avatars(db_session, monkeypatch):
+def sdk(monkeypatch):
+    client = AsyncMock(spec=AsyncClient)
+    client.presign_get.return_value = SimpleNamespace(url="signed")
+    client.create_multipart.side_effect = [
+        SimpleNamespace(upload_id=v) for v in ("first", "second")
+    ]
+    client.presign_part.return_value = SimpleNamespace(url="signed-put")
+    monkeypatch.setattr(storage_clients, "get", Mock(return_value=client))
+    return client
+
+
+@pytest.fixture
+def avatars(db_session, sdk):
     db_session.add(
         User(
             id=1,
@@ -40,17 +56,6 @@ def avatars(db_session, monkeypatch):
         )
     )
     db_session.commit()
-    monkeypatch.setattr(storage_service_client, "ensure_bucket", AsyncMock())
-    monkeypatch.setattr(
-        storage_service_client, "presign_get", AsyncMock(return_value="signed")
-    )
-    monkeypatch.setattr(
-        storage_service_client,
-        "create_multipart_upload",
-        AsyncMock(
-            side_effect=[{"upload_id": v, "parts": []} for v in ("first", "second")]
-        ),
-    )
     return get_profile_service(db_session)
 
 
@@ -70,25 +75,21 @@ async def finish(service, upload_id="first", user_id=1):
 
 @pytest.mark.asyncio
 async def test_avatar_one_owner_one_publish_and_no_replay_after_delete(
-    db_session, avatars, monkeypatch
+    db_session, avatars, sdk
 ):
     session = await start(avatars)
     assert session.object_key != "users/1/avatar"
     with pytest.raises(ResourceNotFoundException):
         await finish(avatars, user_id=2)
-    complete = AsyncMock(return_value={"etag": "etag"})
-    stat = StorageObjectStat(
-        session.storage_bucket, session.object_key, 7, "etag", "image/png", {}
-    )
-    monkeypatch.setattr(
-        storage_service_client,
-        "stat_object",
-        AsyncMock(side_effect=[StorageServiceError("missing", status_code=404), stat]),
-    )
-    monkeypatch.setattr(storage_service_client, "complete_multipart_upload", complete)
+    sdk.stat.side_effect = [
+        NotFoundError("missing"),
+        ObjectInfo(session.object_key, 7, '"etag"'),
+    ]
+    sdk.complete_multipart.return_value = WriteResult('"etag"')
     assert (await finish(avatars)).avatar_object_key == session.object_key
     assert (await finish(avatars)).avatar_url == "signed"
-    assert complete.await_count == 1
+    assert sdk.complete_multipart.await_count == 1
+    assert db_session.get(User, 1).avatar_storage_etag == "etag"
     assert db_session.query(AvatarContentHistory).one().object_key == "users/1/avatar"
     await avatars.delete_avatar({"id": 1})
     assert (await finish(avatars)).avatar_object_key is None
@@ -96,20 +97,15 @@ async def test_avatar_one_owner_one_publish_and_no_replay_after_delete(
 
 @pytest.mark.asyncio
 async def test_avatar_rejects_replaced_expired_and_invalid_sessions(
-    db_session, avatars, monkeypatch
+    db_session, avatars, sdk
 ):
     first = await start(avatars)
     second = await start(avatars)
     assert first.object_key != second.object_key
     with pytest.raises(BusinessLogicException):
         await finish(avatars)
-    stat = StorageObjectStat(
-        second.storage_bucket, second.object_key, 6, "etag", "image/png", {}
-    )
-    monkeypatch.setattr(
-        storage_service_client, "stat_object", AsyncMock(return_value=stat)
-    )
-    with pytest.raises(StorageServiceError):
+    sdk.stat.return_value = ObjectInfo(second.object_key, 6, "etag")
+    with pytest.raises(StorageError):
         await finish(avatars, "second")
     db_session.query(AvatarUpload).filter_by(upload_id="second").one().expires_at = (
         utc_now_naive() - timedelta(minutes=1)

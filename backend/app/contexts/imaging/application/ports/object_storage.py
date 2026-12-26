@@ -13,8 +13,6 @@ from app.contexts.imaging.application.dto import (
 
 
 class ObjectStorage(Protocol):
-    async def ensure_bucket(self, bucket: str) -> None: ...
-
     async def create_multipart_upload(
         self,
         *,

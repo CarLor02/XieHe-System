@@ -16,7 +16,11 @@ from app.contexts.dashboard.interface.http.v1.schemas.dashboard_requests import 
     RequestGetDashboardStats,
 )
 from app.contexts.imaging.application import ImageVisibilityApplicationService
-from app.contexts.imaging.application.dto import ImageListFilters
+from app.contexts.imaging.application.dto import (
+    ImageListFilters,
+    ObjectWriteResult,
+    StoredObject,
+)
 from app.contexts.imaging.application.ports import ImageFileRecord
 from app.contexts.imaging.domain import ImageFileStatusEnum, ImageFileTypeEnum
 from app.contexts.imaging.infrastructure.persistence import (
@@ -30,6 +34,7 @@ from app.contexts.imaging.infrastructure.persistence.repositories import (
     SqlAlchemyImageVisibilityRepository,
     apply_image_access_scope,
 )
+from app.contexts.imaging.infrastructure.storage import S3ObjectStorage
 from app.contexts.imaging.interface.http.v1.actor import image_access_actor
 from app.contexts.imaging.interface.http.v1.dependencies import (
     get_image_file_command_service,
@@ -67,8 +72,6 @@ from app.contexts.teams.infrastructure.persistence import (
     TeamMembershipRole,
     TeamMembershipStatus,
 )
-from app.shared.storage import storage_service_client
-from app.shared.storage.models import StorageObjectStat
 
 pytestmark = pytest.mark.database
 
@@ -187,10 +190,8 @@ def make_image(
 
 
 def stat_uploaded(content: bytes, etag: str):
-    async def stat(*, bucket: str, object_key: str) -> StorageObjectStat:
-        return StorageObjectStat(
-            bucket, object_key, len(content), etag, "image/png", {}
-        )
+    async def stat(self, *, bucket: str, object_key: str) -> StoredObject:
+        return StoredObject(len(content), etag, {})
 
     return stat
 
@@ -585,12 +586,13 @@ async def test_team_admin_can_replace_visible_team_member_image(
     put_calls: list[dict[str, object]] = []
 
     async def fake_put_object(
+        self,
         *,
         bucket: str,
         object_key: str,
         data: bytes,
         content_type: str,
-    ) -> dict[str, str]:
+    ) -> ObjectWriteResult:
         put_calls.append(
             {
                 "bucket": bucket,
@@ -599,12 +601,12 @@ async def test_team_admin_can_replace_visible_team_member_image(
                 "content_type": content_type,
             }
         )
-        return {"etag": "team-admin-etag"}
+        return ObjectWriteResult("team-admin-etag")
 
-    monkeypatch.setattr(storage_service_client, "put_object", fake_put_object)
+    monkeypatch.setattr(S3ObjectStorage, "put_object", fake_put_object)
 
     monkeypatch.setattr(
-        storage_service_client,
+        S3ObjectStorage,
         "stat_object",
         stat_uploaded(b"team-admin-edited", "team-admin-etag"),
     )
@@ -637,18 +639,19 @@ async def test_system_admin_can_replace_any_image(
     monkeypatch: pytest.MonkeyPatch,
 ):
     async def fake_put_object(
+        self,
         *,
         bucket: str,
         object_key: str,
         data: bytes,
         content_type: str,
-    ) -> dict[str, str]:
-        return {"etag": "system-admin-etag"}
+    ) -> ObjectWriteResult:
+        return ObjectWriteResult("system-admin-etag")
 
-    monkeypatch.setattr(storage_service_client, "put_object", fake_put_object)
+    monkeypatch.setattr(S3ObjectStorage, "put_object", fake_put_object)
 
     monkeypatch.setattr(
-        storage_service_client,
+        S3ObjectStorage,
         "stat_object",
         stat_uploaded(b"system-admin-edited", "system-admin-etag"),
     )
@@ -836,7 +839,7 @@ def test_batch_exam_type_update_rolls_back_when_any_image_is_not_visible(
 async def test_replacement_rechecks_after_upload(
     db_session, test_session_factory, monkeypatch, change
 ):
-    async def put(**kwargs):
+    async def put(self, **kwargs):
         if change != "bad_size":
             with test_session_factory() as concurrent:
                 image = concurrent.get(ImageFile, 1)
@@ -845,11 +848,11 @@ async def test_replacement_rechecks_after_upload(
                 else:
                     image.object_key = "other.png"
                 concurrent.commit()
-        return {"etag": "ok"}
+        return ObjectWriteResult("ok")
 
-    monkeypatch.setattr(storage_service_client, "put_object", put)
+    monkeypatch.setattr(S3ObjectStorage, "put_object", put)
     monkeypatch.setattr(
-        storage_service_client,
+        S3ObjectStorage,
         "stat_object",
         stat_uploaded(b"" if change == "bad_size" else b"edited-image", "ok"),
     )

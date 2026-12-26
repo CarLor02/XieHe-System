@@ -11,7 +11,7 @@ from .persistence import (
     UserRole,
 )
 from .security import SecurityManager, security_manager
-from .storage import StorageServiceAvatarStorage
+from .storage import S3AvatarStorage
 
 __all__ = [
     "BcryptPasswordHasher",
@@ -21,7 +21,7 @@ __all__ = [
     "RolePermission",
     "SecurityManager",
     "SqlAlchemyIdentityRepository",
-    "StorageServiceAvatarStorage",
+    "S3AvatarStorage",
     "User",
     "UserRole",
     "security_manager",

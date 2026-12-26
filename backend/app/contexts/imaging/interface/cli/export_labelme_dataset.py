@@ -13,9 +13,9 @@ from app.contexts.imaging.application.exports import DatasetExportService
 from app.contexts.imaging.infrastructure.persistence.repositories import (
     SqlAlchemyDatasetExportRepository,
 )
-from app.contexts.imaging.infrastructure.storage import StorageServiceObjectStorage
+from app.contexts.imaging.infrastructure.storage import S3ObjectStorage
 from app.shared.database import SessionLocal
-from app.shared.storage import storage_service_client
+from app.shared.storage import storage_clients
 
 
 def positive_int(value: str) -> int:
@@ -78,6 +78,11 @@ def _progress(current: int, total: int, result: DatasetExportItemResult) -> None
 
 
 async def run(args: argparse.Namespace) -> int:
+    async with storage_clients.open():
+        return await _run(args)
+
+
+async def _run(args: argparse.Namespace) -> int:
     output_path = args.output.expanduser().resolve()
     input_path = args.input.expanduser().resolve() if args.input is not None else None
     if input_path is not None and not input_path.is_file():
@@ -87,7 +92,7 @@ async def run(args: argparse.Namespace) -> int:
     try:
         service = DatasetExportService(
             SqlAlchemyDatasetExportRepository(database),
-            StorageServiceObjectStorage(),
+            S3ObjectStorage(),
         )
         if args.all_team_images:
             result = await service.run_team(
@@ -110,7 +115,6 @@ async def run(args: argparse.Namespace) -> int:
             )
     finally:
         database.close()
-        await storage_service_client.stop()
 
     summary = result.summary
     print(

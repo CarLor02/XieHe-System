@@ -62,9 +62,13 @@ def validate_runtime_config() -> RuntimeConfigValidation:
     else:
         result["checks"]["redis"] = "OK"
 
-    if not settings.STORAGE_SERVICE_URL:
+    if not (
+        settings.STORAGE_ENDPOINT
+        and settings.STORAGE_ACCESS_KEY
+        and settings.STORAGE_SECRET_KEY
+    ):
         result["valid"] = False
-        result["errors"].append("Storage Service URL 未配置")
+        result["errors"].append("对象存储地址或应用凭据未配置")
     elif not settings.IMAGE_FILE_BUCKET or not settings.USER_AVATAR_BUCKET:
         result["valid"] = False
         result["errors"].append("MinIO Bucket 配置不完整")
@@ -208,7 +212,7 @@ def check_storage() -> None:
     """检查存储配置"""
     print_section("存储配置检查")
 
-    print_result("Storage Service", "INFO", settings.STORAGE_SERVICE_URL)
+    print_result("S3 对象存储", "INFO", settings.STORAGE_ENDPOINT)
     print_result("影像Bucket", "INFO", settings.IMAGE_FILE_BUCKET)
     print_result("头像Bucket", "INFO", settings.USER_AVATAR_BUCKET)
     print_result(

@@ -36,7 +36,7 @@ from app.contexts.imaging.infrastructure.persistence.repositories import (
     SqlAlchemyUploadRepository,
     SqlAlchemyUploadSessionRepository,
 )
-from app.contexts.imaging.infrastructure.storage import StorageServiceObjectStorage
+from app.contexts.imaging.infrastructure.storage import S3ObjectStorage
 from app.core.config import settings
 from app.shared.database import get_db
 
@@ -58,7 +58,7 @@ def build_image_upload_session_service(db: Session) -> ImageUploadSessionService
     return ImageUploadSessionService(
         SqlAlchemyUploadSessionRepository(db),
         build_image_visibility_service(db),
-        StorageServiceObjectStorage(),
+        S3ObjectStorage(),
         build_thumbnail_scheduling_service(db),
         UploadSessionConfiguration(
             bucket=settings.IMAGE_FILE_BUCKET,
@@ -109,7 +109,7 @@ def get_image_delivery_service(
         SqlAlchemyImageFileRepository(db),
         build_image_visibility_service(db),
         SqlAlchemyThumbnailQueryRepository(db),
-        StorageServiceObjectStorage(),
+        S3ObjectStorage(),
         expires_in=settings.STORAGE_PRESIGN_EXPIRES_SECONDS,
     )
 
@@ -126,7 +126,7 @@ def get_image_file_command_service(
         SqlAlchemyImageFileRepository(db),
         visibility,
         annotation,
-        StorageServiceObjectStorage(),
+        S3ObjectStorage(),
         build_thumbnail_scheduling_service(db),
         retention_days=settings.OBJECT_RETENTION_DAYS,
     )

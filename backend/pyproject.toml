@@ -36,6 +36,7 @@ dependencies = [
     "sqlalchemy==2.0.23",
     "starlette==0.27.0",
     "stellarmesh-logging==0.5.1",
+    "stellarmesh-objectstorage==0.1.0",
     "uvicorn[standard]==0.24.0",
 ]
 
@@ -114,7 +115,7 @@ allow_untyped_globals = true
 disable_error_code = ["arg-type", "attr-defined"]
 
 [[tool.mypy.overrides]]
-module = ["aiokafka.*"]
+module = ["aiokafka.*", "aioboto3.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
