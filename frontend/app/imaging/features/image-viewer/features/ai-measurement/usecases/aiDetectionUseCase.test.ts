@@ -1,7 +1,7 @@
 import { expect, it, jest } from '@jest/globals';
 
-import { VertebraAnnotation } from '@xiehe/imaging-core/contracts';
-import { DetectKeypointsResponse } from '@/services/imageServices/aiAnnotationService';
+import type { DetectKeypointsResponse } from '@xiehe/api-contracts';
+import type { VertebraAnnotation } from '@xiehe/imaging-core/contracts';
 
 jest.mock('@/services/imageServices', () => ({
   __esModule: true,

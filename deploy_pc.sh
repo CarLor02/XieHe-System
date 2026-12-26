@@ -374,8 +374,6 @@ AI_LAT_MEASUREMENT_OBJECT_URL=http://${LAN_IP}:8002/api/measurement
 AI_LATERAL_DETECT_OBJECT_URL=http://${LAN_IP}:8002/api/detect_object
 EOF
 
-    # 前端 AI 端点根据是否部署 AI 决定
-    local ai_base_url="http://${LAN_IP}"
     # MODEL_STORAGE_ALLOWED_CIDR=0.0.0.0/0：单机部署时宿主机进程经 Docker NAT 进入容器，
     # nginx 看到的源 IP 是 Docker bridge 网关（172.x.x.1），而非宿主机 LAN IP。
     # CIDR 放全段，由 X-Storage-Service-Token 提供实际认证。
@@ -383,10 +381,6 @@ EOF
 NEXT_PUBLIC_API_URL=http://${LAN_IP}:8080
 NEXT_PUBLIC_API_BASE_URL=http://${LAN_IP}:8080
 NEXT_PUBLIC_API_VERSION=v1
-NEXT_PUBLIC_AI_DETECT_URL=${ai_base_url}:8001/predict
-NEXT_PUBLIC_AI_DETECT_KEYPOINTS_URL=${ai_base_url}:8001/detect_keypoints
-NEXT_PUBLIC_AI_DETECT_LATERAL_URL=${ai_base_url}:8002/detect_and_keypoints
-NEXT_PUBLIC_AI_DETECT_LATERAL_DETECT_URL=${ai_base_url}:8002/detect
 # 同步数据模块：文件索引服务地址（运行在扫描机器上，IP 与本机不同时需手动修改）
 NEXT_PUBLIC_SYNC_SERVICE_URL=http://${LAN_IP}:9000
 MODEL_STORAGE_ALLOWED_CIDR=0.0.0.0/0

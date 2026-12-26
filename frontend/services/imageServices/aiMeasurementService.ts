@@ -3,10 +3,14 @@ import { imageIdToNumericId } from './imageFileService';
 import type {
   DetectKeypointsResponse,
   LateralDetectResponse,
-} from './aiAnnotationService';
-import type { PredictMeasurementsResponse } from '@xiehe/api-contracts';
+  PredictMeasurementsResponse,
+} from '@xiehe/api-contracts';
 
-export type { PredictMeasurementsResponse } from '@xiehe/api-contracts';
+export type {
+  DetectKeypointsResponse,
+  LateralDetectResponse,
+  PredictMeasurementsResponse,
+} from '@xiehe/api-contracts';
 
 export async function getAiMeasurementsResponse(
   imageId: string,
