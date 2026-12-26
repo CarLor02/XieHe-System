@@ -87,7 +87,7 @@ def test_public_api_mounts_report_context_without_placeholder_users() -> None:
     paths = {route.path for route in api_router.routes}
 
     assert "/report-generation/generate" in paths
-    assert "/reports/" in paths
+    assert "/reports/list" in paths
     assert not any(path == "/users" or path.startswith("/users/") for path in paths)
 
 
