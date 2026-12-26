@@ -1,10 +1,5 @@
 # @xiehe/api-client
 
-跨 Web 与 Expo 复用的 API 协议和 Axios 传输包。
+Web 和 Expo 共用的 HTTP 传输端口与 Stellarmesh 适配器。通过 `@xiehe/api-client/contracts` 读取响应、分页和错误协议，通过 `@xiehe/api-client/stellarmesh` 装配客户端。服务器地址、令牌存储和退出行为由平台注入。
 
-- `contracts` 定义 Envelope、错误和分页协议。
-- `application` 定义平台无关的 HTTP 与会话端口。
-- `axios` 提供可注入 Token、刷新流程和日志器的 Axios 实现。
-
-包内不读取环境变量、浏览器存储，也不负责页面跳转。平台应用必须在
-composition root 中注入这些能力。
+请求声明、认证刷新、对象存储及验证命令见 [HTTP API 与共享 SDK](../../apiContract/README.md)。

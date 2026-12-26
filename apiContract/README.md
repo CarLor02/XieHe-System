@@ -1,189 +1,57 @@
-# API 契约与生成流程
+# HTTP API 与共享 SDK
 
-`openapi.json` 由当前 FastAPI 应用离线导出，是 Web 与 Expo 的共享契约。生成类型存放在
-`packages/xiehe-api-contracts/src/generated.ts`，只通过 `@xiehe/api-contracts/generated`
-提供新 DTO、`paths` 和 `operations`。不要手工修改 JSON 或生成文件。
+[openapi.json](openapi.json) 由本仓库的 FastAPI 应用离线导出，包含实际注册的路径、方法、参数和响应模型。可以直接将它导入支持 OpenAPI 的工具。非生产环境启动[后端](../backend/README.md)后可访问 `/api/v1/docs` 和 `/api/v1/redoc`。生产环境关闭在线文档。
 
-## 常用命令
+## 调用示例
 
-从仓库根目录执行，先完成 `npm ci` 和 `cd backend && uv sync --frozen`：
+以下请求假定开发后端位于 `http://127.0.0.1:8080`。普通业务查询和修改使用固定 POST 路径，资源 ID、分页及筛选条件放在 JSON 中。
+
+1. 调用 `POST /api/v1/auth/login`，提交 `username`、`password` 和可选的 `remember_me`。原始响应的令牌位于 `data.tokens`。
+2. 访问业务接口时携带 `Authorization: Bearer <access_token>`。例如在本机用测试账号的令牌请求第一页患者。
 
 ```bash
-npm run api:update     # 离线导出后端 OpenAPI + 生成 TypeScript
-npm run api:generate   # 仅根据 apiContract/openapi.json 生成 TypeScript
-npm run api:check      # 检查后端与 JSON、JSON 与 TypeScript 均未漂移
+curl -fsS http://127.0.0.1:8080/api/v1/patients/list \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"page":1,"page_size":20}'
 ```
 
-导出调用 `app.openapi()`，不启动 lifespan、不连接数据库、Redis 或对象存储，也不要求
-生产服务器开放 `/openapi.json`。导出文件按 key 排序，写入后原子替换。
+3. [统一响应](../backend/app/core/system/response.py)的成功数据位于 `data`。分页结果包含 `items` 和 `pagination`，后者提供 `total`、`page`、`page_size` 和 `total_pages`。共享 SDK 自动解包，调用方直接读取 `result.items`。未返回业务数据时 `data` 可以为 `null`。
+4. 出错时先看 HTTP 状态和业务错误码。排查服务端问题用响应头 `X-Request-ID` 关联[应用日志](../backend/README.md#应用日志)，不要在日志或工单中粘贴请求凭据、患者数据或签名地址。
 
-生成器固定为 openapi-typescript 7.13.0，并保留以下五个参数：
+## 影像与对象存储
 
-```text
---export-type
---root-types
---root-types-no-schema-prefix
---root-types-keep-casing
---default-non-nullable
-```
-
-FastAPI 设置 `separate_input_output_schemas=False`，防止额外的 `-Input` / `-Output`
-名称在保留原名时成为无效的 TypeScript 顶层标识符。新 DTO 使用稳定、合法的类名。
-`default-non-nullable` 会使部分有默认值的输入字段成为 TS 必填字段，例如
-`remember_me`、分页和排序；现有应用端口会明确补上后端默认值。它不会把可空字段变成
-不可空，也不替更新请求填入默认字段。省略字段与显式 `null` 仍保留不同语义。
-
-## 调用与分层
-
-普通业务 API 采用固定的 POST 操作路径，资源 ID、查询、分页和筛选条件放入 JSON body。
-API 文件位于 `@xiehe/api-sdk/api/*Api`，使用生成的顶层 DTO 声明：
-
-```ts
-import type { HttpApi } from '@stellarmesh/sdk';
-import type { RequestGetPatient, PatientResponse } from '@xiehe/api-contracts/generated';
-
-export function createPatientApi(http: HttpApi) {
-  const requestGetPatient = http.post<RequestGetPatient, PatientResponse>(
-    '/api/v1/patients/get'
-  );
-  return { requestGetPatient };
-}
-```
-
-平台组合根绑定当前服务器和会话后，调用方传入 body。固定 Web 入口可以导出绑定后的
-`requestXxx` 并使用 `import * as xxxApi`，错误监控 API 已采用该形态。共享包使用工厂，
-避免移动端切换服务器/账号时把会话捕获在全局单例中。
-
-SDK 已配置现有成功信封的解包，`TResponse` 代表 `data`。例如患者删除成功返回 `null`；
-不能再把信封的 `message` 当成 DTO 内部字段。分页的实际 wire 结构为
-`{ items, pagination: { total, page, page_size, total_pages } }`。
-
-不在普通 DTO 上使用 `dict[str, Any]`。标注文档、组件诊断和外部模型透传等扩展 JSON
-使用 `JsonValue`；这些开放文档仍需要领域解码/校验，生成类型不替代运行时验证。
-
-## 必须保持的存储接口
-
-本轮只为以下接口补充响应文档模型，不改其方法、路径、输入参数、鉴权、处理流程或
-序列化。个人资料读取/更新也会生成头像预签名地址，因此一并保留 GET/PUT。
-对象存储自身的签名 GET/PUT URL 不属于 FastAPI 路由，客户端继续原样使用。
-
-```text
-GET /api/v1/auth/me
-PUT /api/v1/auth/me
-POST /api/v1/auth/me/avatar/upload-session
-POST /api/v1/auth/me/avatar/complete
-DELETE /api/v1/auth/me/avatar
-GET /api/v1/image-files/{file_id}/download-url
-POST /api/v1/image-files/download-urls
-GET /api/v1/image-files/{file_id}/download
-POST /api/v1/image-files/{file_id}/ai/predict
-DELETE /api/v1/image-files/{file_id}
-PATCH /api/v1/image-files/{file_id}/content
-GET /api/v1/upload/batches/config
-POST /api/v1/upload/batches
-GET /api/v1/upload/batches
-POST /api/v1/upload/batches/{batch_id}/sessions
-POST /api/v1/upload/batches/{batch_id}/items/{item_id}/complete
-POST /api/v1/upload/batches/{batch_id}/items/{item_id}/upload-failed
-POST /api/v1/upload/batches/{batch_id}/items/{item_id}/enqueue
-GET /api/v1/upload/batches/{batch_id}/items
-POST /api/v1/upload/sessions
-POST /api/v1/upload/sessions/{session_id}/complete
-GET /api/v1/upload/sessions/{session_id}
-GET /api/v1/upload/records
-```
-
-健康、readiness/liveness、metrics 和根服务元数据继续使用 GET。模型测试本来就是
-POST multipart，文件参数保持不变。所有权限与业务规则仍由原来的应用服务执行。
-
-## 普通业务路由迁移
-
-下表列出本轮调整的操作；原来就使用 POST 的登录、刷新、退出、密码修改、报告生成等
-继续保留原路径。表中查询操作仍然只读，不因 HTTP 方法改变而变成写用例。
-
-| 旧请求 | 新 POST 路径 |
+| 操作 | 调用约定 |
 | --- | --- |
-| `GET /api/v1/permissions/users` | `/api/v1/permissions/users/list` |
-| `GET /api/v1/dashboard/overview` | `/api/v1/dashboard/overview` |
-| `GET /api/v1/dashboard/stats` | `/api/v1/dashboard/stats` |
-| `POST /api/v1/patients/` / `POST /api/v1/patients` | `/api/v1/patients/create` |
-| `GET /api/v1/patients/` / `GET /api/v1/patients` | `/api/v1/patients/list` |
-| `GET /api/v1/patients/{patient_id}` | `/api/v1/patients/get` |
-| `PUT /api/v1/patients/{patient_id}` | `/api/v1/patients/update` |
-| `DELETE /api/v1/patients/{patient_id}` | `/api/v1/patients/delete` |
-| `POST /api/v1/permissions/teams` | `/api/v1/permissions/teams/create` |
-| `PATCH /api/v1/permissions/teams/{team_id}` | `/api/v1/permissions/teams/update` |
-| `GET /api/v1/permissions/teams/search` | `/api/v1/permissions/teams/search` |
-| `GET /api/v1/permissions/teams/my` | `/api/v1/permissions/teams/my` |
-| `GET /api/v1/permissions/teams/{team_id}/members` | `/api/v1/permissions/teams/members/list` |
-| `PATCH /api/v1/permissions/teams/{team_id}/members/{user_id}/role` | `/api/v1/permissions/teams/members/update-role` |
-| `DELETE /api/v1/permissions/teams/{team_id}/members/{user_id}` | `/api/v1/permissions/teams/members/remove` |
-| `POST /api/v1/permissions/teams/{team_id}/invite` | `/api/v1/permissions/teams/invite` |
-| `GET /api/v1/permissions/invitations/my` | `/api/v1/permissions/invitations/my` |
-| `POST /api/v1/permissions/invitations/{invitation_id}/respond` | `/api/v1/permissions/invitations/respond` |
-| `POST /api/v1/permissions/teams/{team_id}/apply` | `/api/v1/permissions/teams/apply` |
-| `GET /api/v1/permissions/teams/{team_id}/join-requests` | `/api/v1/permissions/teams/join-requests/list` |
-| `POST /api/v1/permissions/teams/{team_id}/join-requests/{request_id}/review` | `/api/v1/permissions/teams/join-requests/review` |
-| `DELETE /api/v1/permissions/teams/{team_id}/join-requests/{request_id}` | `/api/v1/permissions/teams/join-requests/cancel` |
-| `GET /api/v1/image-files` | `/api/v1/image-files/list` |
-| `GET /api/v1/image-files/navigation` | `/api/v1/image-files/navigation` |
-| `GET /api/v1/image-files/patient/{patient_id}` | `/api/v1/image-files/patient/list` |
-| `GET /api/v1/image-files/stats/summary` | `/api/v1/image-files/stats/summary` |
-| `GET /api/v1/image-files/{file_id}` | `/api/v1/image-files/get` |
-| `GET /api/v1/image-files/uploaders` | `/api/v1/image-files/uploaders` |
-| `GET /api/v1/image-files/assignable-teams` | `/api/v1/image-files/assignable-teams` |
-| `PATCH /api/v1/image-files/batch/exam-type` | `/api/v1/image-files/batch/exam-type` |
-| `PATCH /api/v1/image-files/{file_id}/info` | `/api/v1/image-files/info/update` |
-| `PATCH /api/v1/image-files/{file_id}/filename` | `/api/v1/image-files/rename` |
-| `PATCH /api/v1/image-files/{file_id}/exam-type` | `/api/v1/image-files/exam-type/update` |
-| `POST /api/v1/image-files/annotations/batch` | `/api/v1/image-files/annotations/batch` |
-| `GET /api/v1/image-files/{file_id}/annotation-history` | `/api/v1/image-files/annotation-history/list` |
-| `GET /api/v1/image-files/{file_id}/annotation-history/{version}` | `/api/v1/image-files/annotation-history/get` |
-| `PUT /api/v1/image-files/{file_id}/annotation` | `/api/v1/image-files/annotation/save` |
-| `POST /api/v1/reports/` | `/api/v1/reports/create` |
-| `GET /api/v1/reports/` | `/api/v1/reports/list` |
-| `GET /api/v1/reports/{report_id}` | `/api/v1/reports/get` |
-| `PUT /api/v1/reports/{report_id}` | `/api/v1/reports/update` |
-| `DELETE /api/v1/reports/{report_id}` | `/api/v1/reports/delete` |
-| `GET /api/v1/models` | `/api/v1/models/list` |
-| `POST /api/v1/models` | `/api/v1/models/create` |
-| `GET /api/v1/models/configuration` | `/api/v1/models/configuration/get` |
-| `PUT /api/v1/models/configuration` | `/api/v1/models/configuration/update` |
-| `GET /api/v1/models/stats` | `/api/v1/models/stats` |
-| `GET /api/v1/models/{model_id}` | `/api/v1/models/get` |
-| `PUT /api/v1/models/{model_id}` | `/api/v1/models/update` |
-| `POST /api/v1/models/{model_id}/refresh-status` | `/api/v1/models/refresh-status` |
-| `POST /api/v1/models/{model_id}/activate` | `/api/v1/models/activate` |
-| `DELETE /api/v1/models/{model_id}` | `/api/v1/models/delete` |
-| `GET /api/v1/system/configs` | `/api/v1/system/configs` |
-| `GET /api/v1/system/stats` | `/api/v1/system/stats` |
-| `GET /api/v1/errors/stats?hours=...` | `/api/v1/errors/stats`，body 为 `{ hours }` |
-| `DELETE /api/v1/errors/clear` | `/api/v1/errors/clear` |
+| 单张上传 | `POST /api/v1/upload/sessions` 返回会话和分片地址。逐片 PUT 收集 ETag，再用 `POST /api/v1/upload/sessions/{session_id}/complete` 提交 `parts`。只有完成后才有正式影像 ID |
+| 完成状态不明 | `GET /api/v1/upload/sessions/{session_id}` 查询状态。完成请求可按同一会话重试，见[幂等完成与恢复](../docs/architecture/backend/image-upload-sessions.md) |
+| 批量导入 | 每个文件独立完成上传和 AI 排队，详见[批次接口示例](../docs/architecture/backend/image-batch-import/api.md) |
+| 读取 | `GET /api/v1/image-files/{file_id}/download-url` 获取原图链接。批量访问用 `POST /api/v1/image-files/download-urls`，区分 `original` 与 `thumbnail`，分别处理 `items` 和 `errors` |
+| 单张 AI 测量 | `POST /api/v1/image-files/{file_id}/ai/predict` 使用业务认证，成功时直接返回模型 JSON。共享 SDK 使用 `responseMode: 'raw'`，保留 401 刷新和 HTTP 错误处理。见[模型接口](../model/README.md#测量接口) |
+| 保存标注 | `POST /api/v1/image-files/get` 读取当前版本。`POST /api/v1/image-files/annotation/save` 提交 `file_id`、`annotation` 和 `expected_version`。409 时保留草稿，由用户决定如何处理冲突 |
+| 替换原图 | `PATCH /api/v1/image-files/{file_id}/content` 同时核对原图键和标注版本，见[内容替换与历史引用](../docs/architecture/backend/immutable-object-storage.md#原图写入) |
+| 头像 | `GET /api/v1/auth/me` 和 `PUT /api/v1/auth/me` 返回个人资料。头像使用[独立上传会话](../docs/architecture/backend/immutable-object-storage.md#头像会话) |
 
-## 发布与回退
+签名 GET/PUT 直接指向对象存储入口。使用独立的无会话客户端，保留原始方法、URL、查询参数和字节内容，禁止附加业务 Bearer。分片上传成功后必须读取 ETag 并调用后端完成接口。
 
-这次普通业务路由是破坏性变更，不保留旧 REST 别名或运行时 404 降级。后端、Web 和
-Expo 客户端必须作为同一版本协调发布；旧线上服务不能直接接收新 POST 路径。仓库
-导出、构建和测试不代表已部署到 `xiehe.stellarmesh.cn`。
+## 客户端分层与会话
 
-回退时回退同一版本的后端与两个客户端，不仅回退生成文件。此次没有数据库迁移，
-没有删除数据库、上传对象或执行线上业务数据写入。
+- [业务 API 工厂](../packages/xiehe-api-sdk/src/api/)用 `@stellarmesh/sdk` 的 `HttpApi` 声明请求，类型来自 `@xiehe/api-contracts/generated`。[患者接口](../packages/xiehe-api-sdk/src/api/patientApi.ts)展示了查询、分页和修改请求。
+- [传输适配](../packages/xiehe-api-client/src/infrastructure/stellarmesh.ts)连接 SDK、业务会话及字节传输端口。平台在装配时绑定服务器和当前会话，共享包不读取环境变量或平台存储。
+- Web 的 401、定时和窗口恢复刷新共用同一会话内的刷新请求。Expo 使用有序的 SecureStore 读写。退出或切换账号后，迟到的刷新结果不能修改新会话。
+- `POST /api/v1/auth/refresh` 接收 `refresh_token`。SDK 解包后从 `result.tokens` 保存新令牌，再重放一次原请求。刷新明确失效、无刷新凭据或重放仍为 401 时退出。业务 403 表示权限不足，网络或临时服务故障保留会话。服务端令牌状态见[状态 Redis](../docs/deployment/database.md#状态-redis)。
 
-当前 FastAPI 未注册旧 keypoint detection、DICOM 和报告导出任务接口；这些兼容/外部
-调用保持原有边界，不纳入已生成契约，也不因前端测试替身通过而宣称可用。
+## 生成与检查
 
-## 本轮验证边界
+先在仓库根目录执行 `npm ci` 和 `(cd backend && uv sync --frozen)`。后端修改接口后，更新契约和[生成类型](../packages/xiehe-api-contracts/src/generated.ts)，一起提交。请勿手工修改这两份文件。
 
-本轮通过以下验证：
+```bash
+npm run api:update     # 离线导出后端 OpenAPI 并生成 TypeScript
+npm run api:generate   # 仅根据已有 JSON 生成 TypeScript
+npm run api:check      # 检查后端、JSON 和 TypeScript 是否一致
+npm run verify:api     # 检查传输、协议和 SDK
+```
 
-- 后端 Ruff、格式和 mypy；35 项 HTTP/路由/schema/存储边界回归。
-- 38 项真实测试库集成用例，覆盖影像可见性、团队权限、预签名下载、替换、重命名和
-  批量修改。首批触及 90 秒运行时限，续跑未完成部分后全部通过；只使用专用测试库。
-- `api:check` 两段漂移检查与完整 `verify:shared`；其中传输适配 10 项、业务请求
-  7 项、协议 2 项测试通过。
-- Web 类型检查、lint、95 组 404 项 Jest、生产静态构建；lint 无错误，保留现有 63 条
-  `any` / hooks 依赖等警告。
-- Expo 类型检查、lint、21 项移动端测试，以及 Android、iOS、Web bundle 导出。
+[导出脚本](../backend/scripts/export_openapi.py)调用 `app.openapi()`，不启动应用生命周期，也无需连接业务服务。生成器参数见[根目录脚本](../package.json)。FastAPI 使用 `separate_input_output_schemas=False`，DTO 名称应是有效的 TypeScript 标识符。
 
-没有在本轮部署服务，也没有进行线上账号的新增、修改、删除或真实文件上传验收；
-Android/iOS 真机对新后端的业务验收需在配套后端部署后继续。
+`--default-non-nullable` 会让部分带默认值的输入在 TypeScript 中成为必填字段，调用端要补齐默认值。省略字段与显式 `null` 仍有不同语义。标注和模型数据等开放 JSON 需要领域层另行校验。

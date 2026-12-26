@@ -1,6 +1,6 @@
 # 影像批量导入 API
 
-所有接口位于 `/api/v1/upload`，使用现有认证响应信封。
+所有接口位于 `/api/v1/upload`，使用业务认证。下文仅展示成功响应的 `data` 字段。单张上传和共享 SDK 的调用约定见 [HTTP API](../../../../apiContract/README.md#影像与对象存储)。
 
 ## 获取配置
 
@@ -203,7 +203,3 @@ GET /api/v1/upload/batches/{batch_id}/items?page=1&page_size=20
 | `409` | 上传会话失效，或尚未满足重新入队条件 |
 | `502` | 对象存储服务不可用 |
 | `503` | Kafka 暂不可用，持久化任务仍保留 |
-
-旧 `/batch/sessions`、`/batch/complete` 和 `/batch/status` 不再提供。单张上传使用
-`POST /sessions`、`POST /sessions/{session_id}/complete` 和
-`GET /sessions/{session_id}`；创建会话时不再提前返回 `image_file_id`。
