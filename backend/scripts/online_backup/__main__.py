@@ -37,7 +37,13 @@ def arguments() -> argparse.Namespace:
     events.add_argument("file")
     restore = commands.add_parser("restore", help="保留新建的断网 MySQL 沙箱")
     restore.add_argument("--id")
-    restore.add_argument("--target-env", type=Path, help="显式恢复至独立 S3 端点的配置")
+    scope = restore.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--database-only",
+        action="store_true",
+        help="仅抢救数据库，跳过对象验证并禁止上传",
+    )
+    scope.add_argument("--target-env", type=Path, help="显式恢复至独立 S3 端点的配置")
     mode = restore.add_mutually_exclusive_group()
     mode.add_argument("--at", help="带时区的 ISO 8601 时间，精度为秒")
     mode.add_argument("--stop", help="误操作事务的 binlog.序号:位置，须另选 --id")
@@ -97,6 +103,7 @@ def restore(vault: Vault, args: argparse.Namespace) -> None:
         at=at,
         stop=stop,
         target=args.target_env,
+        database_only=args.database_only,
     )
 
 

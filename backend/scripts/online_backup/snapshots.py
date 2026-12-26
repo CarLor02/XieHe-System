@@ -247,6 +247,16 @@ def select(vault: Vault, selected: str | None, at: datetime | None = None) -> Sn
     return entries[-1]
 
 
+def load_manifest(
+    vault: Vault, entry: Snapshot, work: Path
+) -> list[references.Evidence]:
+    encrypted = vault.snapshots / entry.id / "references.json.age"
+    require(digest(encrypted) == entry.manifest_sha256, "清单校验失败")
+    document = work / "refs.json"
+    vault.decrypt(encrypted, document)
+    return references.manifest.validate_json(document.read_bytes())
+
+
 def recover(
     vault: Vault,
     entry: Snapshot,
@@ -255,7 +265,11 @@ def recover(
     at: datetime | None = None,
     stop: Position | None = None,
     target: Path | None = None,
+    database_only: bool = False,
 ) -> None:
+    require(
+        not database_only or (keep and target is None), "仅允许在隔离恢复中抢救数据库"
+    )
     folder = vault.snapshots / entry.id
     with vault.temporary() as tmp, sandbox(vault, keep=keep) as db:
         work = Path(tmp)
@@ -264,11 +278,12 @@ def recover(
             db.query("SELECT version_num FROM alembic_version") == entry.revision,
             "迁移版本不符",
         )
-        encrypted = folder / "references.json.age"
-        require(digest(encrypted) == entry.manifest_sha256, "清单校验失败")
-        document = work / "refs.json"
-        vault.decrypt(encrypted, document)
-        expected = references.manifest.validate_json(document.read_bytes())
+        if database_only:
+            if at or stop:
+                binlog.replay(vault, db, work, Position.parse(entry.position), stop, at)
+            print("仅恢复数据库，未验证对象完整性，禁止直接切换生产")
+            return
+        expected = load_manifest(vault, entry, work)
         rows = references.verify(
             vault, references.references(db, entry.cutoff), expected=expected
         )
@@ -292,6 +307,16 @@ def verify(vault: Vault, entry: Snapshot, deep: bool) -> None:
         first = entries[0]
         for previous in entries:
             check_files(vault, previous, deep=True)
+            with vault.temporary() as tmp:
+                for item in load_manifest(vault, previous, Path(tmp)):
+                    if item.receipt:
+                        folder = objects.location(
+                            vault, item.reference.bucket, item.reference.key
+                        )
+                        require(
+                            folder.is_dir() and objects.receipt(folder) == item.receipt,
+                            f"历史快照 {previous.id} 的对象副本缺失或不匹配 {folder.name}",
+                        )
     for name in binlog.interval(
         Position.parse(first.position).file, read(vault.root / "archive.json")["last"]
     ):
