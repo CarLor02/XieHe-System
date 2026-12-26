@@ -12,8 +12,8 @@
 
 - 🚀 **高性能**: 基于 FastAPI 和异步编程，支持高并发请求
 - 🔒 **安全认证**: JWT + OAuth2 多角色权限管理，bcrypt 密码加密
-- � **对象存储**: 影像文件通过 storage-service（Go）上传/下载到 MinIO，不依赖本地文件系统
-- 🤖 **AI 集成**: 正位/侧位脊柱 X 光片 AI 分析，通过 object-mode 接口直接从 MinIO 取图
+- 后端通过 `stellarmesh-objectstorage` 读写私有桶，浏览器使用短期签名链接。
+- 🤖 **AI 集成**: 正位/侧位脊柱 X 光片 AI 分析，使用短期签名链接读取原图
 - 📖 **自动文档**: OpenAPI 3.0 + Swagger UI，完整的 API 文档
 - 🧪 **测试**: pytest 框架，单元测试 + 集成测试
 
@@ -40,13 +40,10 @@ backend/
 │   ├── core/
 │   │   ├── config/              # 分域配置（ai_settings, storage_settings …）
 │   │   └── system/              # 请求上下文、异常、并发控制
-│   ├── services/
-│   │   ├── lib-go/              # Go 服务共享库
-│   │   └── storage-service/     # Go 对象存储网关（独立微服务）
 │   └── shared/
 │       ├── database/            # SQLAlchemy session 管理
 │       ├── logging/             # 标准输出、事件字段与敏感字段脱敏
-│       └── storage/             # storage-service 客户端、模型与异常
+│       └── storage/             # S3 客户端生命周期与分片签名
 ├── alembic/versions/            # 数据库迁移脚本
 └── tests/
     ├── unit/
@@ -62,7 +59,7 @@ backend/
 | Python 3.11 | 后端运行时版本 |
 | uv 0.12+ | 依赖、虚拟环境与开发工具管理 |
 | MySQL 8.0+ | 主数据库 |
-| Docker | 运行 MinIO、storage-service、AI 服务 |
+| Docker | 运行基础设施及可选 AI 服务 |
 
 ### 第一步：Python 环境
 
@@ -74,72 +71,26 @@ uv sync --frozen
 
 ### 第二步：依赖服务（Docker）
 
-后端依赖三类外部服务，本地开发需要全部启动：
-
-**MinIO（对象存储）**
-```bash
-# 如果本地已有 MinIO 实例（如 kg-minio），可直接复用
-docker ps | grep minio
-```
-
-**storage-service（Go 网关）**
-```bash
-# 构建镜像（首次）
-docker build \
-  -f XieHe-System/backend/app/services/storage-service/Dockerfile \
-  -t xiehe-storage-service:local \
-  XieHe-System/backend/app/services/
-
-# 启动（MINIO_INTERNAL_ENDPOINT 指向 MinIO 容器）
-docker run -d \
-  --name xiehe-storage-service-local \
-  -p 8090:8090 \
-  -e MINIO_INTERNAL_ENDPOINT=http://host.docker.internal:9000 \
-  -e MINIO_ACCESS_KEY=minioadmin \
-  -e MINIO_SECRET_KEY=minioadmin \
-  -e STORAGE_SERVICE_ADDR=:8090 \
-  -e STORAGE_SERVICE_TOKEN=dev-storage-service-token \
-  xiehe-storage-service:local
-```
-
-**AI 模型服务（可选，仅 AI 分析功能需要）**
-
-模型权重从 GitHub Releases 下载，详见 `XieHe-System/model/AI_HOST_DEPLOYMENT.md`。
+先按[部署说明](../docs/deployment/deploy_ai_service.md)配置独立应用账号和签名入口。从仓库根目录执行以下命令。
 
 ```bash
-# 正位模型（端口 8001）
-docker build -t xiehe-ai-ap:local XieHe-System/model/ap/
-docker run -d --name xiehe-ai-ap -p 8001:8001 \
-  -e STORAGE_SERVICE_URL=http://host.docker.internal:8090 \
-  -e STORAGE_SERVICE_TOKEN=dev-storage-service-token \
-  xiehe-ai-ap:local
-
-# 侧位模型（端口 8002）
-docker build -t xiehe-ai-lat:local XieHe-System/model/lat/
-docker run -d --name xiehe-ai-lat -p 8002:8002 \
-  -e STORAGE_SERVICE_URL=http://host.docker.internal:8090 \
-  -e STORAGE_SERVICE_TOKEN=dev-storage-service-token \
-  xiehe-ai-lat:local
+./scripts/compose.sh up -d mysql redis minio-init kafka-init
+./scripts/compose.sh ps -a
 ```
 
-### 第三步：配置 .env
+### 第三步：本地应用配置
 
-后端从 `backend/.env` 读取本地配置（见文件中的注释）。关键项：
+配置加载器读取 `dotenv/.env.*`。在宿主机直接运行后端时，使用进程环境变量覆盖 Compose 内网地址。以下示例假定宿主机可以直连映射到本机的 MinIO 和模型。同样需要按实际映射设置 `DATABASE_URL`、`REDIS_STATE_URL` 和 Kafka 地址。
 
 ```bash
-# 数据库
-DATABASE_URL=mysql+pymysql://root:password@127.0.0.1:3306/medical_imaging_system
-
-# storage-service
-STORAGE_SERVICE_URL=http://localhost:8090
-STORAGE_SERVICE_TOKEN=dev-storage-service-token
-
-# AI 服务（使用 localhost，避免系统代理干扰）
-AI_AP_MEASUREMENT_OBJECT_URL=http://localhost:8001/api/measurement
-AI_LAT_MEASUREMENT_OBJECT_URL=http://localhost:8002/api/measurement
+export STORAGE_ENDPOINT=http://127.0.0.1:9000
+export MINIO_PUBLIC_ENDPOINT=http://127.0.0.1:9000
+export STORAGE_AI_ENDPOINT=http://127.0.0.1:9000
+export AI_AP_MEASUREMENT_OBJECT_URL=http://127.0.0.1:8001/api/measurement
+export AI_LAT_MEASUREMENT_OBJECT_URL=http://127.0.0.1:8002/api/measurement
 ```
 
-> ⚠️ AI 服务 URL 必须使用 `localhost` 而非 `127.0.0.1`，否则在开启系统代理时 httpx 会将请求路由到代理导致连接失败。
+模型容器中不能用回环地址访问宿主机，独立部署时请按模型服务器实际可达的地址配置双方的 `STORAGE_AI_ENDPOINT`。
 
 ### 第四步：数据库迁移
 
@@ -148,13 +99,12 @@ cd XieHe-System/backend
 alembic upgrade head
 ```
 
-当前共有 4 个迁移版本（0001 初始化 → 0004 影像团队可见性）。**每次拉取代码后都应执行此命令**，确保表结构与 ORM 模型一致。
+**每次拉取代码后都应执行此命令**，确保表结构与 ORM 模型一致。
 
 ### 第五步：启动后端
 
 ```bash
 cd XieHe-System/backend
-conda activate xiehe
 
 # 如果本地开启了 HTTP 代理，需要排除 localhost
 NO_PROXY=localhost,127.0.0.1 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8080
@@ -176,7 +126,7 @@ NO_PROXY=localhost,127.0.0.1 uv run uvicorn app.main:app --reload --host 0.0.0.0
 | Web 框架 | FastAPI + Uvicorn |
 | ORM / 迁移 | SQLAlchemy + Alembic |
 | 数据库 | MySQL 8.0 |
-| 对象存储 | MinIO（通过 storage-service Go 网关访问） |
+| 对象存储 | MinIO（Stellarmesh Python SDK） |
 | AI 推理 | 独立 Python 容器（ap / lat），CPU/GPU 均可 |
 | 认证 | JWT（access + refresh token） |
 | 测试 | pytest + pytest-asyncio + httpx |
@@ -189,7 +139,7 @@ NO_PROXY=localhost,127.0.0.1 uv run uvicorn app.main:app --reload --host 0.0.0.0
 |---|---|
 | 认证 | `POST /api/v1/auth/login` · `POST /api/v1/auth/refresh` |
 | 患者 | `GET/POST /api/v1/patients` · `GET/PUT /api/v1/patients/{id}` |
-| 影像上传 | `POST /api/v1/upload/initiate` · `POST /api/v1/upload/complete` |
+| 影像上传 | `POST /api/v1/upload/sessions` · `POST /api/v1/upload/sessions/{session_id}/complete` |
 | 影像文件 | `GET /api/v1/image-files` · `GET /api/v1/image-files/{id}` |
 | AI 分析 | `POST /api/v1/image-files/{id}/ai/predict` |
 | 标注 | `PUT /api/v1/image-files/{id}/annotation` |
@@ -263,7 +213,7 @@ logger.emit_event(LogLevel.INFO, message="任务已入队", metadata={"task_id":
 ### AI 预测返回 502
 
 1. 确认 AI 容器正在运行：`docker ps | grep xiehe-ai`
-2. 确认 `.env` 中 AI URL 使用 `localhost` 而非 `127.0.0.1`（系统代理会拦截后者）
+2. 确认后端能访问模型、模型能访问指定的签名入口，且双方的 `STORAGE_AI_ENDPOINT` 一致。
 3. 重启后端使新配置生效
 
 ### 数据库查询报错（列不存在）
@@ -276,11 +226,7 @@ uv run alembic upgrade head
 
 ### 影像上传 502
 
-storage-service 容器未运行，或 MinIO 地址配置不正确。检查：
-```bash
-docker logs xiehe-storage-service-local
-curl http://localhost:8090/health
-```
+检查 `./scripts/compose.sh logs --tail=30 minio-init`，确认应用账号授权成功。核对后端内网端点、浏览器访问端点和桶名，参见[部署排错](../docs/deployment/deploy_ai_service.md#验收与排错)。
 
 ---
 

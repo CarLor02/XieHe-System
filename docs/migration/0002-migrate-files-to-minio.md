@@ -67,12 +67,13 @@ tar -C "$UPLOADS_MOUNTPOINT" -czf "$BACKUP_ROOT/uploads_data.full.tgz" .
 0002_minio_storage
 ```
 
-确认 schema 已升级后，再启动完整服务：
+确认 schema 已升级后，按[应用凭据说明](../deployment/deploy_ai_service.md)配置 `dotenv/.env.storage`，初始化私有桶。后端入口会自动执行全量迁移，本步骤只启动存储并构建迁移脚本所需镜像。
 
 ```shell
-./scripts/compose.sh up -d --build
-./scripts/compose.sh ps
-./scripts/compose.sh logs --tail=100 backend storage-service minio-init
+./scripts/compose.sh build backend minio
+./scripts/compose.sh up -d minio-init
+./scripts/compose.sh ps -a minio-init
+./scripts/compose.sh logs --tail=100 minio-init
 ```
 
 `0003_image_file_annotation_json` 应在完成本文件的数据/文件迁移并验证影像访问正常后，
@@ -110,20 +111,20 @@ tar -C "$UPLOADS_MOUNTPOINT" -czf "$BACKUP_ROOT/uploads_data.full.tgz" .
 
 ## 7. 验证迁移结果
 ```shell
-docker exec medical_backend python - <<'PY'
-  from sqlalchemy import create_engine, text
-  import os
-  engine = create_engine(os.environ["DATABASE_URL"])
-  with engine.connect() as conn:
-      row = conn.execute(text("""
-          SELECT
-            COUNT(*) AS active_total,
-            SUM(storage_etag IS NOT NULL) AS migrated
-          FROM image_files
-          WHERE is_deleted = 0
-      """)).mappings().one()
-      print(dict(row))
-  PY
+./scripts/compose.sh run --rm -T --no-deps --entrypoint python backend - <<'PY'
+from sqlalchemy import create_engine, text
+import os
+engine = create_engine(os.environ["DATABASE_URL"])
+with engine.connect() as conn:
+    row = conn.execute(text("""
+        SELECT
+          COUNT(*) AS active_total,
+          SUM(storage_etag IS NOT NULL) AS migrated
+        FROM image_files
+        WHERE is_deleted = 0
+    """)).mappings().one()
+    print(dict(row))
+PY
 ```
 
 ## 8. 迁移完成后再清理

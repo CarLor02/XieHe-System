@@ -23,6 +23,8 @@
 不得为了提前返回影像 ID 而创建 `UPLOADING image_files`。批量导入只管理批次、item
 状态和 AI 调度，不拥有另一套对象上传算法。
 
+由后端通过 `stellarmesh-objectstorage` 发起分片并逐片签名。原始文件名可包含中文，仅写入数据库，避免 S3 ASCII 元数据限制。新对象的元数据保留会话 ID、文件 UUID 和声明的文件哈希。初始化中签名失败或任务取消时，适配器会尝试中止尚未返回给业务层的分片会话。
+
 ## 状态机
 
 ```text
@@ -31,22 +33,22 @@ INITIALIZING -> READY -> COMPLETING -> COMPLETED
        +----------+----------+-> FAILED / EXPIRED / CANCELLED
 ```
 
-- `INITIALIZING` 已落库，但 storage-service 尚未返回 multipart ID。
+- `INITIALIZING` 已落库，但对象存储尚未返回 multipart ID。
 - `READY` 已持久化 upload ID 和预签名过期时间。
 - `COMPLETING` 持有短 lease；同一会话的并发完成返回 409。
 - `COMPLETED` 必须已有唯一 `image_file_id`，重复完成直接返回该 ID。
 - 为同一个批量 item 重建会话时，在同一事务中锁定 item、取消原非终态会话并插入
-  新 `INITIALIZING` 会话，提交后再尽力 abort 旧 multipart。旧请求从 storage-service
+  新 `INITIALIZING` 会话，提交后再尽力 abort 旧 multipart。旧请求从对象存储
   返回后必须重新锁定并检查自身状态；若已被替换，则 abort 刚创建的 multipart，不能
   把 `CANCELLED` 覆盖为 `READY` 或 `FAILED`。
 
 ## 幂等完成与故障恢复
 
-完成用例不在持有数据库行锁时访问 storage-service。领取 lease 后提交事务，再执行：
+完成用例不在持有数据库行锁时访问对象存储。领取 lease 后提交事务，再执行：
 
 1. `stat_object` 已存在：校验大小、会话哈希和 ETag，跳过 complete。
 2. 明确 404：使用会话内 upload ID 和客户端 parts 完成 multipart，再 stat 校验。
-3. storage-service 不可用：保留 `COMPLETING` 与 lease，不把基础设施故障写成对象缺失。
+3. 对象存储不可用：保留 `COMPLETING` 与 lease，不把基础设施故障写成对象缺失。
 4. 新事务锁定 session；若另一请求已完成则返回原影像，否则创建正式影像。
 
 客户端通用的“上传失败”回报只能终止尚未开始完成确认的会话。一旦进入
@@ -65,7 +67,7 @@ INITIALIZING -> READY -> COMPLETING -> COMPLETED
 
 对象存在且大小正确时补建或恢复正式影像；对象明确不存在时 abort multipart，并将新
 会话置为 `EXPIRED`，或软删除历史占位影像。历史分支只用于迁移兼容，不得成为新上传
-流程的依赖。对象大小不一致时不自动注册；storage-service 不可用时不修改状态。
+流程的依赖。对象大小不一致时不自动注册；对象存储不可用时不修改状态。
 
 对账恢复批量 item 后会复用 AI task 唯一性规则并发布事件；恢复正式影像时同步登记
 缩略图 PENDING 记录。两个 Kafka 发布均发生在数据库提交后，失败不会撤销正式影像，

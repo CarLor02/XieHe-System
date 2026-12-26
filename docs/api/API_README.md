@@ -583,43 +583,31 @@ DELETE /api/v1/patients/{patient_id}
 
 ### 4. 文件上传 (`/upload`)
 
-#### 4.1 上传影像文件
-```http
-POST /api/v1/upload/image
-```
+#### 4.1 创建上传会话
 
-**Headers**:
-- `Authorization: Bearer <token>`
-- `Content-Type: multipart/form-data`
+向 `POST /api/v1/upload/sessions` 发送 JSON 和 Bearer 令牌。`size` 使用字节数，`patient_id`、`team_ids`、`description` 和 `file_hash` 可选。
 
-**表单数据**:
-| 字段 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| `file` | File | ✓ | 影像文件（DICOM、JPG、PNG等） |
-| `patient_id` | int | ✓ | 患者ID |
-| `exam_type` | string | ✓ | 检查类型（ap/lat） |
-| `description` | string | ✗ | 描述信息 |
-
-**响应**:
 ```json
 {
-  "code": 200,
-  "message": "文件上传成功",
-  "data": {
-    "file_info": {
-      "id": 1,
-      "filename": "spine_xray_001.jpg",
-      "file_path": "/storage/images/2025/01/30/spine_xray_001.jpg",
-      "file_size": 2048576,
-      "mime_type": "image/jpeg",
-      "patient_id": 1,
-      "exam_type": "ap",
-      "uploaded_at": "2025-01-30T10:00:00Z"
-    }
-  },
-  "timestamp": "2025-01-30T10:00:00Z"
+  "filename": "正位片.png",
+  "mime_type": "image/png",
+  "size": 2048576,
+  "patient_id": 1,
+  "description": "正位X光片"
 }
 ```
+
+响应的 `data` 包含 `session_id`、`file_uuid`、`storage_bucket`、`object_key`、`part_size`、`expires_in` 和 `parts`。每项分片包含从 1 开始的 `part_number` 和预签名 `url`。
+
+#### 4.2 上传并完成
+
+按 `part_size` 切分文件，将每片原始字节直接 PUT 到对应 URL。保留签名、路径和端口，勿附加应用 Bearer 令牌。保存各分片返回的 `ETag`。全部成功后，用应用令牌调用 `POST /api/v1/upload/sessions/{session_id}/complete`。
+
+```json
+{"parts": [{"part_number": 1, "etag": "<该分片的 ETag>"}]}
+```
+
+成功时 `data.image_file_id` 为正式影像 ID。可重复提交同一会话，或通过 `GET /api/v1/upload/sessions/{session_id}` 查询状态。下载使用 `GET /api/v1/image-files/{file_id}/download-url` 返回的临时链接。详见[上传会话](../architecture/backend/image-upload-sessions.md)。
 
 ---
 
@@ -1361,12 +1349,11 @@ curl -X POST http://localhost:8000/api/v1/patients/ \
     "phone": "13900139000"
   }'
 
-# 4. 上传影像文件
-curl -X POST http://localhost:8000/api/v1/upload/image \
+# 4. 为影像创建上传会话，之后按第 4 节上传各分片并完成会话
+curl -X POST http://localhost:8080/api/v1/upload/sessions \
   -H "Authorization: Bearer <your_token>" \
-  -F "file=@spine_xray.jpg" \
-  -F "patient_id=1" \
-  -F "exam_type=ap"
+  -H "Content-Type: application/json" \
+  -d '{"filename":"spine_xray.jpg","mime_type":"image/jpeg","size":2048576,"patient_id":1}'
 ```
 
 ---
@@ -1381,7 +1368,6 @@ curl -X POST http://localhost:8000/api/v1/upload/image \
 
 ### 2. 请求限制
 - **频率限制**: 每个IP每分钟最多100次请求
-- **文件大小**: 单个文件最大10MB
 - **并发连接**: 每个用户最多10个并发连接
 
 ### 3. 数据格式
@@ -1398,7 +1384,7 @@ curl -X POST http://localhost:8000/api/v1/upload/image \
 ### 5. 文件上传
 - **支持格式**: DICOM (.dcm)、JPEG (.jpg, .jpeg)、PNG (.png)
 - **文件命名**: 自动生成唯一文件名
-- **存储路径**: `/storage/images/YYYY/MM/DD/`
+- 文件对象使用服务端分配的不可变键，文件名保存在数据库中。
 - **缩略图**: 自动生成缩略图（可选）
 
 ### 6. 性能优化
@@ -1418,14 +1404,10 @@ curl -X POST http://localhost:8000/api/v1/upload/image \
 
 ### A. 模型服务API
 
-模型服务独立部署，详见 [模型API文档](./model/ap/backend/readme_API.md)
+[模型部署指南](../deployment/deploy_ai_service.md)介绍了两个推理服务的地址与配置。
 
-**模型服务地址**: `http://localhost:8001`
-
-**主要接口**:
-- `GET /health` - 健康检查
-- `POST /api/measurement` - 对象存储图片推理（计算指标）
-- `POST /detect_keypoints` - 检测关键点（原始数据）
+- `GET /health` 检查模型就绪状态。
+- `POST /api/measurement` 接收后端传入的 `image_id` 和短期签名 `image_url`，返回测量结果。客户端仍调用 `POST /api/v1/image-files/{file_id}/ai/predict`。
 
 ### B. API版本管理
 

@@ -4,7 +4,7 @@
 
 - Imaging domain 定义派生 variant、状态、格式支持和版本化 object key。
 - Application 在影像内容事务内登记 PENDING，提交后发布 Kafka；发布失败不回滚原图。
-- Infrastructure 负责 SQLAlchemy 状态持久化、storage-service 流式读写和 Pillow 转换。
+- Infrastructure 负责 SQLAlchemy 状态持久化、Stellarmesh SDK 流式读写和 Pillow 转换。
 - Interface 提供 HTTP variant API、ThumbnailWorker 进程和手动 backfill CLI。
 - 对象生命周期任务默认只读扫描，保留策略见[不可变对象与历史引用](immutable-object-storage.md)。
 
@@ -19,7 +19,7 @@ sequenceDiagram
     participant DB as MySQL
     participant K as Kafka
     participant W as ThumbnailWorker
-    participant S as storage-service
+    participant S as MinIO
 
     API->>DB: 保存原图元数据并 upsert PENDING
     API->>DB: commit

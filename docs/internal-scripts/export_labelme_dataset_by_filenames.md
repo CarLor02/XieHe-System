@@ -92,7 +92,7 @@ Excel 模式按文件名精确匹配，过滤已删除、`UPLOADING`、`DELETED`
 - `not_found`：Excel 模式下，数据库中没有符合条件的影像。
 - `invalid_candidate`：候选缺少 PatientID 等必要信息。
 - `object_missing`：候选对象不存在或对象大小不一致。
-- `storage_unavailable`：storage-service 暂时不可用。
+- `storage_unavailable`：对象存储暂时不可用。
 - `export_failed`：下载、图片解码、文件写入失败，或团队模式中输出路径重名。
 
 脚本会继续处理单张失败的影像。只要存在未匹配或失败项，最终退出码为 `1`，详细原因见 `export_manifest`；全部成功时退出码为 `0`。

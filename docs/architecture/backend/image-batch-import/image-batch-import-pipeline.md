@@ -153,7 +153,7 @@ Topic 默认为 `medical.image-ai.predict.v1`，消息 key 为 `image_file_id`�
 2. 锁定任务、导入项和影像，核对创建时的对象键、标注版本及检查类型，终态任务直接 ACK。
 3. 将任务、item 和影像更新为运行状态并提交。
 4. 根据影像 `description` 选择 AP 或 LAT 模型 URL。
-5. 调用现有模型服务的 `/api/measurement`。
+5. 每次尝试前通过 SDK 生成有效期 120 秒的原图 GET 链接，将 `image_url` 和 `image_id` 发送至 `/api/measurement`。签名地址不进入 Kafka 或数据库。
 6. 成功、失败及重试回写前重新校验版本。过期任务标为 CANCELLED，导入项标为失败，不覆盖新标注。有效结果通过统一标注用例写回。
 7. 成功后更新任务和批次汇总，再提交 offset。
 

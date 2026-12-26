@@ -395,7 +395,7 @@ docker exec -it "$NEW_MYSQL" mysql -uroot -p -e 'SHOW DATABASES'
 )
 ```
 
-按 snapshot.json 记录的 Git 和 Alembic 版本核对应用，注意后端入口会自动执行迁移。确认 Docker Compose 实际卷、storage-service 的内部地址、外部签名端点和桶策略均指向经验证的新环境。演练端口不能直接用于容器内服务。核查令牌撤销和 API Key 状态，必要时要求重新登录。检查在途任务和租约，避免回滚[状态 Redis](redis.md) 的令牌黑名单或重放 Kafka 旧消息。
+按 snapshot.json 记录的 Git 和 Alembic 版本核对应用，注意后端入口会自动执行迁移。确认 Docker Compose 实际卷、SDK 内网地址、浏览器与模型签名端点和桶策略均指向经验证的新环境。演练端口不能直接用于容器内服务。核查令牌撤销和 API Key 状态，必要时要求重新登录。检查在途任务和租约，避免回滚[状态 Redis](redis.md) 的令牌黑名单或重放 Kafka 旧消息。
 
 先在受控环境核对登录、权限、患者、影像、历史引用和报告。恢复缩略图 Worker 后按需补建缩略图，先预览。
 

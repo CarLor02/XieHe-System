@@ -30,6 +30,8 @@ POST /api/measurement
 
 ```bash
 cd model
+# 与后端签名端点一致，按本机实际地址修改
+export STORAGE_AI_ENDPOINT=http://127.0.0.1:3030
 uv run --locked --no-dev uvicorn ap.interfaces.http.app:app --host 0.0.0.0 --port 8001
 ```
 

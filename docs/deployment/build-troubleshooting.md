@@ -53,16 +53,16 @@ docker run --rm --network none --pull never xiehe-minio:2025-10-15 --version
 docker run --rm --network none --pull never --entrypoint mc xiehe-minio:2025-10-15 --version
 ```
 
-在维护窗口暂停对象写入，再执行以下命令。此处假定服务器已经有本项目的 `storage-service` 镜像。初次部署请先执行 `./scripts/compose.sh build`。
+先按[对象存储配置](deploy_ai_service.md#对象存储配置)准备应用账号。在维护窗口暂停对象写入，再执行以下命令。
 
 ```bash
-./scripts/compose.sh up -d --no-build --pull never storage-service
-./scripts/compose.sh ps -a minio minio-init storage-service
+./scripts/compose.sh up -d --no-build --pull never minio-init
+./scripts/compose.sh ps -a minio minio-init
 ./scripts/compose.sh logs --tail=30 minio-init
 docker inspect -f '{{.Name}} {{.Image}}' medical_minio medical_minio_init
 ```
 
-两个镜像 ID 应相同。MinIO 健康后，初始化任务会创建缺失的 `medical-image-files` 和 `medical-user-avatars` 桶，并将两者的匿名访问设为私有。初始化容器以状态码 0 退出即成功。确认网关健康且能读取既有影像和头像后再恢复写入。初始化失败时先检查凭据和日志，修复后重跑启动命令，不要删除数据卷。
+两个镜像 ID 应相同。MinIO 健康后，初始化任务会创建缺失的 `medical-image-files` 和 `medical-user-avatars` 桶，并将两者的匿名访问设为私有。初始化容器以状态码 0 退出即成功。确认应用账号已授权，后端能读取既有影像和头像后再恢复写入。初始化失败时先检查凭据和日志，修复后重跑启动命令，不要删除数据卷。
 
 ### 离线导入
 

@@ -34,10 +34,9 @@ RustFS 1.0.0 的并行部署和样本验证见 [部署说明](docs/deployment/ru
 │   └── 状态管理 (Redux Toolkit + Zustand + TanStack Query)
 ├── 后端 (Python 3.11 + FastAPI)
 │   ├── REST API 服务
-│   ├── 对象存储网关 (调用 storage-service)
+│   ├── Stellarmesh 对象存储 SDK
 │   └── AI 推理代理 (调用 ap / lat 服务)
-├── storage-service (Go)          # MinIO 访问中间层
-│   └── MinIO                     # 影像文件对象存储
+├── MinIO                         # 影像文件对象存储
 ├── AI 推理服务 (Python + YOLO)
 │   ├── ap (正位, :8001)   # Cobb 角等脊柱正位指标
 │   └── lat (侧位, :8002)      # SVA/PI 等脊柱侧位指标
@@ -53,7 +52,7 @@ RustFS 1.0.0 的并行部署和样本验证见 [部署说明](docs/deployment/ru
 
 ### 数据库设计
 
-系统使用 Alembic 管理迁移（当前 4 个版本，0001→0004）。活跃核心表：
+系统使用 Alembic 管理迁移。活跃核心表：
 
 | 模块 | 核心表 |
 |---|---|
@@ -82,15 +81,14 @@ XieHe-System/
 │   ├── app/
 │   │   ├── api/v1/      # REST API 路由与处理器
 │   │   ├── core/        # 系统配置、请求上下文与异常处理
-│   │   ├── shared/      # 数据库、缓存、消息队列、日志与存储客户端
-│   │   ├── models/      # SQLAlchemy ORM 模型
-│   │   └── services/    # storage-service（Go）、实时推送等
-│   ├── alembic/         # 数据库迁移脚本（0001→0004）
+│   │   ├── shared/      # 数据库、状态 Redis、消息队列、日志与存储客户端
+│   │   └── contexts/    # 领域、应用用例、持久化与接口
+│   ├── alembic/         # 数据库迁移脚本
 │   └── tests/           # 单元测试 + 集成测试
 ├── 📁 model/             # AI 推理服务
 │   ├── ap/       # 正位脊柱分析（端口 8001）
 │   ├── lat/          # 侧位脊柱分析（端口 8002）
-│   └── AI_HOST_DEPLOYMENT.md  # 权重下载与本地部署指南
+│   └── AI_HOST_DEPLOYMENT.md  # 权重目录与本地部署指南
 ├── 📁 mobile/       # React Native + Expo 移动端（Android + iOS）
 │   └── ui-prototype/     # 独立 HTML UI 参考原型
 ├── 📁 communication/     # 扫描机端 DICOM 文件索引服务（可选）
@@ -113,78 +111,27 @@ XieHe-System/
 | uv | 0.12+ | 后端依赖与工具管理 |
 | Docker | 20.10+ | 基础设施服务 |
 
-### 步骤一：启动基础设施（Docker）
+### 启动主系统
 
-在仓库根目录运行。下面的凭据只供本机开发使用。已有 MinIO 实例时跳过第一条命令，确认两个业务桶均为私有。服务器升级、构建代理与离线部署见 [MinIO 镜像说明](docs/deployment/build-troubleshooting.md#minio-镜像)。
+从 `dotenv/.env.*.example` 准备本地配置并替换占位符，已有部署保留数据库、MinIO、JWT 和应用账号凭据。对象存储需要独立的应用账号，配置见[对象存储与模型部署](docs/deployment/deploy_ai_service.md)。MinIO 构建及离线导入见[镜像说明](docs/deployment/build-troubleshooting.md#minio-镜像)。
 
 ```bash
-# 启动 MinIO 并初始化影像和头像桶。首次构建需要访问 Docker Hub 和 Go 模块代理。
-MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin \
-  docker compose -p xiehe-dev \
-    -f infrastructure/docker/compose/base.yml \
-    -f infrastructure/docker/compose/minio.yml up -d minio-init
-
-# MySQL 数据库
-docker run -d --name xiehe-mysql \
-  -p 3307:3306 \
-  -e MYSQL_ROOT_PASSWORD=root \
-  -e MYSQL_DATABASE=xiehe_db \
-  mysql:8.0
-
-# storage-service（Go 编写，MinIO 访问中间层）
-docker run -d --name xiehe-storage \
-  -p 8010:8010 \
-  -e MINIO_ENDPOINT=host.docker.internal:9000 \
-  -e MINIO_ACCESS_KEY=minioadmin \
-  -e MINIO_SECRET_KEY=minioadmin \
-  -e SERVICE_TOKEN=dev-storage-service-token \
-  carlor02/xiehe-storage-service:latest
+./scripts/compose.sh build
+./scripts/compose.sh up -d --wait
+./scripts/compose.sh ps -a
 ```
 
-### 步骤二：配置并启动后端
+`minio-init` 创建两个私有业务桶并授权应用账号。后端和 Worker 使用 `stellarmesh-objectstorage`，浏览器和移动端按预签名 URL 上传及下载。启动模型后可使用 AI 测量功能，正位和侧位模型统一使用 Python 3.12。
+
+### 分别运行应用
+
+- [后端本地开发](backend/README.md)
+- [模型宿主机部署](model/AI_HOST_DEPLOYMENT.md)
+- [独立容器和跨机部署](docs/deployment/deploy_ai_service.md)
+
+前端单独开发时从仓库根目录运行以下命令。
 
 ```bash
-cd XieHe-System/backend
-
-# 按锁文件创建并同步后端环境
-uv sync --frozen
-
-# 配置环境变量（复制模板后按需修改）
-cp ../dotenv/.env.backend .env
-
-# 运行数据库迁移（Alembic）
-uv run alembic upgrade head
-
-# 启动后端
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8080
-```
-
-### 步骤三：启动 AI 推理服务（可选）
-
-不启动 AI 服务时，影像上传、查看、报告等功能正常可用，AI 分析按钮会报错。
-
-```bash
-# 从 GitHub Releases 下载权重（见 model/AI_HOST_DEPLOYMENT.md）
-
-# 构建并启动正面服务（Cobb 角等）
-docker build -t xiehe-ai-ap:local model/ap/
-docker run -d --name xiehe-ai-ap -p 8001:8001 xiehe-ai-ap:local
-
-# 构建并启动侧面服务（SVA/PI 等）
-docker build -t xiehe-ai-lat:local model/lat/
-docker run -d --name xiehe-ai-lat -p 8002:8002 xiehe-ai-lat:local
-
-# 确认健康
-curl http://localhost:8001/health
-curl http://localhost:8002/health
-```
-
-> **代理注意**: AI 服务 URL 须使用 `localhost` 而非 `127.0.0.1`，否则系统代理（如 VPN）可能拦截请求导致 502。
-
-### 步骤四：启动前端
-
-```bash
-cd XieHe-System
 npm install
 npm run dev --workspace medical-imaging-frontend
 ```
@@ -193,7 +140,7 @@ npm run dev --workspace medical-imaging-frontend
 
 | 服务 | 地址 |
 |---|---|
-| 前端 | http://localhost:3000 |
+| 前端 | Compose 默认 http://localhost:3030，开发服务器 http://localhost:3000 |
 | 后端 API | http://localhost:8080 |
 | API 文档 | http://localhost:8080/api/v1/docs |
 | MinIO 控制台 | http://localhost:9001 |
@@ -211,7 +158,7 @@ npm run dev --workspace medical-imaging-frontend
 |---|---|
 | 前端 | Next.js 15.5 + React 19 + TypeScript + Tailwind CSS v4 |
 | 后端 | Python 3.11 + FastAPI + SQLAlchemy 2.0 + Alembic + uv |
-| 对象存储 | MinIO（通过 storage-service Go 网关访问）|
+| 对象存储 | MinIO（Stellarmesh Python SDK）|
 | AI 推理 | Python + YOLO（正面 :8001 / 侧面 :8002）|
 | 数据库 | MySQL 8.0+ |
 | 容器 | Docker + Docker Compose |
@@ -247,7 +194,7 @@ uv run mypy
 ## 📊 核心功能
 
 - ✅ **用户认证**: JWT + OAuth2 多角色权限管理
-- ✅ **影像管理**: 上传至 MinIO 对象存储，通过 storage-service 访问
+- ✅ **影像管理**: 上传至 MinIO 对象存储，通过短期签名 URL 访问
 - ✅ **AI 自动测量**: 正面（Cobb 角/T1 倾斜）+ 侧面（SVA/PI/PT）
 - ✅ **手动标注**: Fabric.js + Konva 画布，关键点拖拽调整
 - ✅ **报告生成**: 可视化报告，指标汇总

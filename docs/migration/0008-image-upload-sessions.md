@@ -21,7 +21,7 @@
 
 1. 备份数据库并执行 `alembic upgrade 0008_image_upload_sessions`。
 2. 同时发布 Backend 与使用新 API contract 的前端。
-3. 保持 storage-service、Kafka、AI Worker 和 ThumbnailWorker 可用。
+3. 保持对象存储、Kafka、AI Worker 和 ThumbnailWorker 可用。
 4. 先检查过期上传：
 
    ```bash
@@ -39,7 +39,7 @@
    ```
 
 命令支持 `--from-id` 和 `--limit`。`--dry-run` 与 `--execute` 必须二选一；当
-storage-service 不可用或任务发布失败时返回非零退出码。命令可重复执行，已完成会话
+对象存储不可用或任务发布失败时返回非零退出码。命令可重复执行，已完成会话
 和已清理的历史占位不会再次进入扫描。
 
 ## 完成竞态

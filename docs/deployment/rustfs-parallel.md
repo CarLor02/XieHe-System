@@ -71,7 +71,7 @@ ssh -N -L 9100:127.0.0.1:9100 -L 9101:127.0.0.1:9101 user@server
 复制后检查字节内容及元数据，并单独记录 ETag 是否相同。上传方式或分片大小变化可能
 使 ETag 改变，即使文件字节完全一致。
 
-本阶段不修改 `MINIO_*`、`STORAGE_SERVICE_URL`、Nginx 上游和数据库 ETag，
+本阶段不修改 `MINIO_*`、`STORAGE_ENDPOINT`、Nginx 上游和数据库 ETag，
 也不运行缩略图回填。保留源对象用于后续比较，等待样本结果再决定正式迁移方式。
 
 正式迁移工具及 `plan / apply / rollback` 的维护窗口顺序见
