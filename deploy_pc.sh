@@ -460,7 +460,7 @@ build_docker_images() {
     export DOCKER_BUILDKIT=1
     export COMPOSE_DOCKER_CLI_BUILD=1
 
-    print_step "构建主系统镜像（backend / frontend / storage-service）..."
+    print_step "构建主系统镜像（backend / frontend / storage-service / minio）..."
     DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 main_compose build "${build_args[@]}" --build-arg BUILDKIT_INLINE_CACHE=1 || { print_error "主系统镜像构建失败"; exit 1; }
     print_success "主系统镜像构建完成"
 
@@ -694,8 +694,9 @@ main() {
     [ "$SKIP_PULL" = "0" ] && pull_latest_code
     generate_dotenv_files
     [ "$WITH_AI" = "1" ] && generate_ai_dotenv
-    stop_old_services
+    # 首次编译 MinIO 需要下载 Go 模块，构建失败时保留正在运行的服务。
     build_docker_images
+    stop_old_services
     start_services
     health_check
     initialize_database

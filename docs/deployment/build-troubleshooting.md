@@ -1,4 +1,4 @@
-# 前后端镜像构建排查
+# Docker 镜像构建排查
 
 构建命令：
 
@@ -38,3 +38,45 @@ docker pull docker.io/library/node:22-alpine
 
 本次已确认错误标签的内容和官方清单不同；未定位到最初覆盖该标签的操作记录，
 不据此推断覆盖者或操作方式。
+
+## MinIO 镜像
+
+旧部署分别从 Quay 拉取服务端和客户端，两个仓库的可用性相互独立。上游社区仓库已归档，[最后一次服务端发布](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z)提供源码构建说明。本项目用[同一个 Dockerfile](../../infrastructure/docker/minio/Dockerfile)打包 MinIO 2025-10-15 和 mc 2025-08-13，两个容器都使用本地镜像 `xiehe-minio:2025-10-15`。不需要单独拉取 mc。
+
+### 现有服务器升级
+
+先确认当前对象数据有可恢复的备份，保留原有项目名、`minio_data` 卷和 `dotenv/.env.minio` 凭据。提前构建镜像不会重启现有服务。服务器无法直连 Go 官方模块代理时，可在 `dotenv/.env.runtime` 中设置 `BUILD_GOPROXY=https://goproxy.cn,direct`，也可使用团队的 Go 模块代理。
+
+```bash
+./scripts/compose.sh build minio
+docker run --rm --network none --pull never xiehe-minio:2025-10-15 --version
+docker run --rm --network none --pull never --entrypoint mc xiehe-minio:2025-10-15 --version
+```
+
+在维护窗口暂停对象写入，再执行以下命令。此处假定服务器已经有本项目的 `storage-service` 镜像。初次部署请先执行 `./scripts/compose.sh build`。
+
+```bash
+./scripts/compose.sh up -d --no-build --pull never storage-service
+./scripts/compose.sh ps -a minio minio-init storage-service
+./scripts/compose.sh logs --tail=30 minio-init
+docker inspect -f '{{.Name}} {{.Image}}' medical_minio medical_minio_init
+```
+
+两个镜像 ID 应相同。MinIO 健康后，初始化任务会创建缺失的 `medical-image-files` 和 `medical-user-avatars` 桶，并将两者的匿名访问设为私有。初始化容器以状态码 0 退出即成功。确认网关健康且能读取既有影像和头像后再恢复写入。初始化失败时先检查凭据和日志，修复后重跑启动命令，不要删除数据卷。
+
+### 离线导入
+
+可以在与服务器架构相同的联网机器构建一次，再把镜像和校验文件传到服务器。
+
+```bash
+./scripts/compose.sh build minio
+docker image save xiehe-minio:2025-10-15 | gzip > xiehe-minio.tar.gz
+sha256sum xiehe-minio.tar.gz > xiehe-minio.tar.gz.sha256
+```
+
+在服务器上校验并导入，使用实际文件名。导入后按上面的维护窗口步骤启动。全量部署脚本会执行构建，完全离线时应使用上述 `--no-build --pull never` 方式。
+
+```bash
+sha256sum -c xiehe-minio.tar.gz.sha256
+docker image load -i xiehe-minio.tar.gz
+```

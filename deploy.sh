@@ -417,8 +417,9 @@ main() {
     detect_and_clean_malware
     backup_current_deployment
     pull_latest_code
-    stop_old_services
+    # 首次编译 MinIO 需要下载 Go 模块，构建失败时保留正在运行的服务。
     build_docker_images
+    stop_old_services
     start_services
     health_check
     security_check
