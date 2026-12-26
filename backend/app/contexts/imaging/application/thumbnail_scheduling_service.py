@@ -9,7 +9,7 @@ from app.contexts.imaging.application.ports import (
     ThumbnailTaskPublisher,
 )
 from app.contexts.imaging.domain import supports_card_thumbnail
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 
 class ThumbnailSchedulingService:
@@ -47,10 +47,9 @@ class ThumbnailSchedulingService:
         except Exception as exc:  # noqa: BLE001 - scanner re-enqueues durable PENDING rows.
             logger.emit_event(
                 LogLevel.ERROR,
-                message=(
-                    f"缩略图任务发布失败，将由扫描器重试: image={event.image_file_id}, "
-                    f"error={exc}"
-                ),
+                message="缩略图任务发布失败，将由扫描器重试",
+                metadata={"image_id": event.image_file_id},
+                error=exc,
             )
             return False
         return True

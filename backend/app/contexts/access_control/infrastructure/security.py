@@ -15,7 +15,7 @@ from jwt import PyJWTError as JWTError
 from passlib.context import CryptContext
 
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 from app.shared.redis import StateStore, security_state_store
 
 # 密码加密上下文
@@ -71,7 +71,7 @@ class SecurityManager:
         try:
             return pwd_context.verify(plain_password, hashed_password)
         except Exception as e:
-            logger.emit_event(LogLevel.DEBUG, message=f"密码验证失败: {e}")
+            logger.emit_event(LogLevel.DEBUG, message="密码验证失败", error=e)
             return False
 
     def generate_random_password(self, length: int = 12) -> str:
@@ -125,7 +125,8 @@ class SecurityManager:
 
         logger.emit_event(
             LogLevel.DEBUG,
-            message=f"创建访问令牌成功，用户: {data.get('sub')}, 过期时间: {expire}",
+            message="创建访问令牌成功",
+            metadata={"expires_at": expire},
         )
         return encoded_jwt
 
@@ -181,7 +182,8 @@ class SecurityManager:
 
         logger.emit_event(
             LogLevel.DEBUG,
-            message=f"创建刷新令牌成功，用户: {data.get('sub')}, 过期时间: {expire}",
+            message="创建刷新令牌成功",
+            metadata={"expires_at": expire},
         )
         return encoded_jwt
 
@@ -206,7 +208,8 @@ class SecurityManager:
             if payload.get("type") != token_type:
                 logger.emit_event(
                     LogLevel.WARNING,
-                    message=f"令牌类型不匹配，期望: {token_type}, 实际: {payload.get('type')}",
+                    message="令牌类型不匹配",
+                    metadata={"expected_type": token_type},
                 )
                 return None
 
@@ -229,7 +232,8 @@ class SecurityManager:
 
             logger.emit_event(
                 LogLevel.DEBUG,
-                message=f"令牌验证成功，用户: {payload.get('sub')}, 类型: {token_type}",
+                message="令牌验证成功",
+                metadata={"token_type": token_type},
             )
             if not isinstance(payload, dict):
                 return None
@@ -239,7 +243,7 @@ class SecurityManager:
             logger.emit_event(LogLevel.WARNING, message="令牌已过期")
             return None
         except (JWTError, TypeError) as e:
-            logger.emit_event(LogLevel.WARNING, message=f"令牌验证失败: {e}")
+            logger.emit_event(LogLevel.WARNING, message="令牌验证失败", error=e)
             return None
 
     async def refresh_access_token(
@@ -271,9 +275,7 @@ class SecurityManager:
         # 同时创建新的刷新令牌
         new_refresh_token = await self.create_refresh_token(user_data)
 
-        logger.emit_event(
-            LogLevel.INFO, message=f"刷新访问令牌成功，用户: {payload.get('sub')}"
-        )
+        logger.emit_event(LogLevel.INFO, message="刷新访问令牌成功")
         return {
             "access_token": new_access_token,
             "refresh_token": new_refresh_token,
@@ -302,15 +304,13 @@ class SecurityManager:
                 cache_key = f"refresh_token:{jti}"
                 result = await self.state_store.delete(cache_key)
 
-                logger.emit_event(
-                    LogLevel.INFO, message=f"撤销刷新令牌成功，JTI: {jti}"
-                )
+                logger.emit_event(LogLevel.INFO, message="撤销刷新令牌成功")
                 return result > 0
 
             return False
 
         except JWTError as e:
-            logger.emit_event(LogLevel.ERROR, message=f"撤销刷新令牌失败: {e}")
+            logger.emit_event(LogLevel.ERROR, message="撤销刷新令牌失败", error=e)
             return False
 
     async def blacklist_token(self, token: str, ttl: Optional[int] = None) -> bool:
@@ -350,14 +350,14 @@ class SecurityManager:
 
                     logger.emit_event(
                         LogLevel.INFO,
-                        message=f"令牌已加入黑名单，用户: {payload.get('sub')}",
+                        message="令牌已加入黑名单",
                     )
                     return result
 
             return False
 
         except JWTError as e:
-            logger.emit_event(LogLevel.ERROR, message=f"加入黑名单失败: {e}")
+            logger.emit_event(LogLevel.ERROR, message="加入黑名单失败", error=e)
             return False
 
     async def is_token_blacklisted(self, token: str) -> bool:
@@ -404,9 +404,7 @@ class SecurityManager:
             ttl=365 * 24 * 3600,
         )  # 1年过期
 
-        logger.emit_event(
-            LogLevel.INFO, message=f"生成API密钥成功，用户: {user_id}, 名称: {name}"
-        )
+        logger.emit_event(LogLevel.INFO, message="生成API密钥成功")
         return api_key
 
     async def verify_api_key(self, api_key: str) -> Optional[Dict[str, Any]]:
@@ -430,7 +428,7 @@ class SecurityManager:
 
                 logger.emit_event(
                     LogLevel.DEBUG,
-                    message=f"API密钥验证成功，用户: {api_info.get('user_id')}",
+                    message="API密钥验证成功",
                 )
                 return api_info
 

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import QueuePool
 
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 # 配置日志
 
@@ -75,7 +75,7 @@ class DatabaseManager:
             logger.emit_event(LogLevel.INFO, message="✅ MySQL数据库连接成功")
 
         except Exception as e:
-            logger.emit_event(LogLevel.ERROR, message=f"❌ 数据库连接失败: {e}")
+            logger.emit_event(LogLevel.ERROR, message="❌ 数据库连接失败", error=e)
             raise
 
     def disconnect(self) -> None:
@@ -86,7 +86,7 @@ class DatabaseManager:
             logger.emit_event(LogLevel.INFO, message="✅ MySQL连接已关闭")
 
         except Exception as e:
-            logger.emit_event(LogLevel.ERROR, message=f"❌ 关闭数据库连接失败: {e}")
+            logger.emit_event(LogLevel.ERROR, message="❌ 关闭数据库连接失败", error=e)
 
     def health_check(self) -> dict[str, typing.Any]:
         """健康检查"""

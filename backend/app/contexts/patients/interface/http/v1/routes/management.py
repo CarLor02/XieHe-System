@@ -13,13 +13,13 @@ from app.contexts.patients.domain import (
     PatientNotFound,
 )
 from app.core.system.exceptions import BusinessLogicException, ResourceNotFoundException
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import (
     ApiResponse,
     PaginatedData,
     paginated_response,
     success_response,
 )
+from app.shared.logging import LogLevel, logger
 
 from ..dependencies import get_patient_service
 from ..schemas import PatientCreate, PatientResponse
@@ -57,7 +57,7 @@ async def create_patient(
     except DuplicatePatientId as exc:
         raise BusinessLogicException(str(exc)) from exc
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"患者创建失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="患者创建失败", error=exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="患者创建过程中发生错误",
@@ -95,7 +95,7 @@ async def get_patients(
     try:
         patients, total = await service.list_patients(query)
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"获取患者列表失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="获取患者列表失败", error=exc)
         raise HTTPException(
             status_code=500, detail="获取患者列表过程中发生错误"
         ) from exc
@@ -127,7 +127,7 @@ async def get_patient(
     except PatientNotFound as exc:
         raise ResourceNotFoundException(str(exc)) from exc
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"获取患者详情失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="获取患者详情失败", error=exc)
         raise HTTPException(
             status_code=500, detail="获取患者详情过程中发生错误"
         ) from exc
@@ -157,7 +157,7 @@ async def update_patient(
     except PatientNotFound as exc:
         raise ResourceNotFoundException(str(exc)) from exc
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"患者信息更新失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="患者信息更新失败", error=exc)
         raise HTTPException(
             status_code=500, detail="患者信息更新过程中发生错误"
         ) from exc
@@ -185,6 +185,6 @@ async def delete_patient(
     except PatientNotFound as exc:
         raise ResourceNotFoundException(str(exc)) from exc
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"患者删除失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="患者删除失败", error=exc)
         raise HTTPException(status_code=500, detail="患者删除过程中发生错误") from exc
     return success_response(data=None, message="患者删除成功")

@@ -9,7 +9,7 @@ import httpx
 
 from app.contexts.model_management.application.ports import ModelTestFile
 from app.contexts.model_management.domain import ModelStatus
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 
 class HttpModelRuntimeGateway:
@@ -34,7 +34,8 @@ class HttpModelRuntimeGateway:
         except Exception as exc:
             logger.emit_event(
                 LogLevel.WARNING,
-                message=f"模型健康检查失败: {endpoint_url}: {exc}",
+                message="模型健康检查失败",
+                error=exc,
             )
             return ModelStatus.STOPPED
 

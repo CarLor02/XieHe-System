@@ -7,7 +7,6 @@
 创建时间: 2025-09-24
 """
 
-import traceback
 from typing import Any, Dict, Optional
 
 from fastapi import HTTPException, Request, status
@@ -16,8 +15,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.system.errors import ErrorCode
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import error_response
+from app.shared.logging import LogLevel, logger
 from app.shared.redis import RedisStateUnavailable
 
 
@@ -108,12 +107,21 @@ class BusinessLogicException(CustomHTTPException):
 
 
 # 异常处理器
-def _log_http(status_code: int, message: str) -> None:
-    """根据状态码选择合适的日志级别：5xx → error，4xx → warning。"""
-    if status_code >= 500:
-        logger.emit_event(LogLevel.ERROR, message=message)
-    else:
-        logger.emit_event(LogLevel.WARNING, message=message)
+def _request_fields(request: Request, status_code: int) -> dict[str, object]:
+    # 路由模板不包含查询参数、用户输入的路径或资源标识。
+    return {
+        "method": request.method,
+        "route": getattr(request.scope.get("route"), "path", None),
+        "status_code": status_code,
+    }
+
+
+def _log_http(request: Request, status_code: int) -> None:
+    logger.emit_event(
+        LogLevel.ERROR if status_code >= 500 else LogLevel.WARNING,
+        message="HTTP 请求失败",
+        metadata=_request_fields(request, status_code),
+    )
 
 
 async def custom_http_exception_handler(
@@ -121,11 +129,7 @@ async def custom_http_exception_handler(
 ) -> JSONResponse:
     """自定义HTTP异常处理器"""
 
-    _log_http(
-        exc.status_code,
-        f"Custom HTTP Exception: {exc.status_code} - {exc.detail} "
-        f"- Path: {request.url.path} - Method: {request.method}",
-    )
+    _log_http(request, exc.status_code)
 
     return JSONResponse(
         status_code=exc.status_code,
@@ -144,11 +148,7 @@ async def http_exception_handler(
 ) -> JSONResponse:
     """标准HTTP异常处理器"""
 
-    _log_http(
-        exc.status_code,
-        f"HTTP Exception: {exc.status_code} - {exc.detail} "
-        f"- Path: {request.url.path} - Method: {request.method}",
-    )
+    _log_http(request, exc.status_code)
 
     return JSONResponse(
         status_code=exc.status_code,
@@ -173,11 +173,13 @@ async def validation_exception_handler(
         errors.append({"field": field, "message": error["msg"], "type": error["type"]})
 
     # Pydantic 的原始错误可能包含整份建号请求，日志只记录字段位置和错误类型。
-    issues = [(item["field"], item["type"]) for item in errors]
     logger.emit_event(
         LogLevel.WARNING,
-        message=f"Validation Exception: {issues} "
-        f"- Path: {request.url.path} - Method: {request.method}",
+        message="请求参数校验失败",
+        metadata={
+            **_request_fields(request, 422),
+            "issues": [(item["field"], item["type"]) for item in errors],
+        },
     )
 
     return JSONResponse(
@@ -197,9 +199,9 @@ async def general_exception_handler(request: Request, exc: Exception) -> JSONRes
 
     logger.emit_event(
         LogLevel.ERROR,
-        message=f"Unhandled Exception: {type(exc).__name__}: {str(exc)} "
-        f"- Path: {request.url.path} - Method: {request.method}",
-        metadata={"stack_trace": traceback.format_exc()},
+        message="未处理的请求异常",
+        metadata=_request_fields(request, 500),
+        error=exc,
     )
 
     return JSONResponse(
@@ -221,7 +223,9 @@ async def redis_state_unavailable_handler(
 
     logger.emit_event(
         LogLevel.ERROR,
-        message=f"Redis state unavailable - Path: {request.url.path} - Error: {exc}",
+        message="Redis 状态存储不可用",
+        metadata=_request_fields(request, 503),
+        error=exc,
     )
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

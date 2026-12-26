@@ -19,8 +19,8 @@ from app.contexts.imaging.infrastructure.thumbnail import (
     PillowThumbnailGenerationGateway,
 )
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
 from app.shared.clock import utc_now_naive
+from app.shared.logging import LogLevel, logger
 from app.shared.mq.kafka import KafkaConsumer, KafkaSubscriber
 from app.shared.mq.subscriber import ReceivedMessage, SubscriberDecision
 from app.shared.storage import storage_service_client
@@ -81,7 +81,8 @@ async def _run_requeue_scanner(stop_event: asyncio.Event) -> None:
         except Exception as exc:  # noqa: BLE001 - next interval must keep recovering.
             logger.emit_event(
                 LogLevel.ERROR,
-                message=f"缩略图任务扫描失败: {exc}",
+                message="缩略图任务扫描失败",
+                error=exc,
             )
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=interval)
@@ -112,4 +113,5 @@ async def run_worker() -> None:
 
 
 def main() -> None:
+    logger.service = "thumbnail-worker"
     asyncio.run(run_worker())

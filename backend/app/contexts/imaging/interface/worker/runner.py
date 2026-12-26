@@ -14,7 +14,7 @@ from app.contexts.imaging.infrastructure.persistence.repositories import (
     SqlAlchemyAiTaskExecutionRepository,
 )
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 from app.shared.mq.kafka import KafkaConsumer, KafkaSubscriber
 from app.shared.mq.subscriber import ReceivedMessage, SubscriberDecision
 
@@ -73,4 +73,5 @@ async def run_worker() -> None:
 
 
 def main() -> None:
+    logger.service = "ai-worker"
     asyncio.run(run_worker())

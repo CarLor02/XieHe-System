@@ -30,14 +30,13 @@ dependencies = [
     "python-docx>=1.1,<2",
     "python-dotenv==1.0.0",
     "python-jose[cryptography]==3.3.0",
-    "python-json-logger==2.0.7",
     "python-multipart==0.0.6",
     "redis>=5.0.1,<9",
     "reportlab>=4.2,<5",
     "requests==2.31.0",
     "sqlalchemy==2.0.23",
     "starlette==0.27.0",
-    "structlog==23.2.0",
+    "stellarmesh-logging==0.5.1",
     "uvicorn[standard]==0.24.0",
 ]
 

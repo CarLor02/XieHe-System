@@ -81,7 +81,8 @@ XieHe-System/
 ├── 📁 backend/           # 后端服务 (Python 3.11 + FastAPI)
 │   ├── app/
 │   │   ├── api/v1/      # REST API 路由与处理器
-│   │   ├── core/        # 配置、数据库、AI 引擎、日志
+│   │   ├── core/        # 系统配置、请求上下文与异常处理
+│   │   ├── shared/      # 数据库、缓存、消息队列、日志与存储客户端
 │   │   ├── models/      # SQLAlchemy ORM 模型
 │   │   └── services/    # storage-service（Go）、实时推送等
 │   ├── alembic/         # 数据库迁移脚本（0001→0004）
@@ -114,13 +115,14 @@ XieHe-System/
 
 ### 步骤一：启动基础设施（Docker）
 
+在仓库根目录运行。下面的凭据只供本机开发使用。已有 MinIO 实例时跳过第一条命令，确认两个业务桶均为私有。服务器升级、构建代理与离线部署见 [MinIO 镜像说明](docs/deployment/build-troubleshooting.md#minio-镜像)。
+
 ```bash
-# MinIO 对象存储（若与 KGraph 共用同一实例可跳过）
-docker run -d --name kg-minio \
-  -p 9000:9000 -p 9001:9001 \
-  -e MINIO_ROOT_USER=minioadmin \
-  -e MINIO_ROOT_PASSWORD=minioadmin \
-  minio/minio server /data --console-address ":9001"
+# 启动 MinIO 并初始化影像和头像桶。首次构建需要访问 Docker Hub 和 Go 模块代理。
+MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin \
+  docker compose -p xiehe-dev \
+    -f infrastructure/docker/compose/base.yml \
+    -f infrastructure/docker/compose/minio.yml up -d minio-init
 
 # MySQL 数据库
 docker run -d --name xiehe-mysql \

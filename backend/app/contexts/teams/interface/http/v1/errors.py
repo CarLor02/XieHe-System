@@ -13,7 +13,7 @@ from app.contexts.teams.domain import (
     TeamUserNotFound,
     TeamValidationError,
 )
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 
 def actor_id(current_user: AccessPrincipal) -> int:
@@ -36,4 +36,4 @@ def domain_http_error(exc: TeamDomainError) -> HTTPException:
 
 
 def log_failure(operation: str, exc: Exception) -> None:
-    logger.emit_event(LogLevel.ERROR, message=f"{operation}失败: {exc}")
+    logger.emit_event(LogLevel.ERROR, message=f"{operation}失败", error=exc)

@@ -6,8 +6,8 @@ from app.contexts.access_control.application import (
     AccessPrincipal,
     UserManagementService,
 )
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import ApiResponse, success_response
+from app.shared.logging import LogLevel, logger
 
 from ..dependencies import get_current_active_user, get_user_management_service
 from ..schemas.users import (
@@ -57,7 +57,9 @@ async def create_user(
         phone=request.phone,
     )
     logger.emit_event(
-        LogLevel.INFO, message=f"管理员 {principal['id']} 创建用户 {user.id}"
+        LogLevel.INFO,
+        message="管理员创建用户",
+        metadata={"actor_id": principal["id"], "user_id": user.id},
     )
     return success_response(
         data={"id": user.id, "username": user.username}, message="用户创建成功"

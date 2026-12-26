@@ -15,8 +15,8 @@ from app.api.v1.api import api_router
 from app.contexts.access_control.infrastructure.persistence import User
 from app.contexts.access_control.infrastructure.security import security_manager
 from app.core.system.exceptions import validation_exception_handler
-from app.core.system.logger import logger
 from app.shared.database import get_db
+from app.shared.logging import logger
 
 pytestmark = pytest.mark.api
 

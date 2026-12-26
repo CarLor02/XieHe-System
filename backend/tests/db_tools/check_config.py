@@ -231,23 +231,8 @@ def check_logging():
     """检查日志配置"""
     print_section("日志配置检查")
 
-    # 检查日志目录
-    log_dir = Path(setting_value("LOG_DIR", default="logs"))
-    if log_dir.exists():
-        print_result("日志目录", "OK", f"路径: {log_dir.absolute()}")
-    else:
-        print_result("日志目录", "WARNING", f"目录不存在: {log_dir}")
-        try:
-            log_dir.mkdir(parents=True, exist_ok=True)
-            print_result("创建日志目录", "OK", "目录创建成功")
-        except Exception as e:
-            print_result("创建日志目录", "FAILED", str(e))
-
-    # 检查日志配置
     print_result("日志级别", "INFO", settings.LOG_LEVEL)
-    print_result("日志文件", "INFO", settings.LOG_FILE)
-    print_result("日志文件大小", "INFO", str(settings.LOG_MAX_SIZE))
-    print_result("备份文件数量", "INFO", str(settings.LOG_BACKUP_COUNT))
+    print_result("标准输出格式", "INFO", settings.LOG_FORMAT)
 
 
 def check_ai_config():

@@ -22,13 +22,13 @@ from app.contexts.reports.domain import (
     ReportNotFound,
     ReportPatientNotFound,
 )
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import (
     ApiResponse,
     PaginatedData,
     paginated_response,
     success_response,
 )
+from app.shared.logging import LogLevel, logger
 
 from ..dependencies import get_report_management_service
 from ..schemas import ReportCreate, ReportResponse
@@ -100,7 +100,8 @@ async def create_report(
         )
         logger.emit_event(
             LogLevel.INFO,
-            message=f"报告创建成功: {report.report_number} - {report.report_title}",
+            message="报告创建成功",
+            metadata={"report_id": report.id},
         )
         return success_response(
             data=ReportResponse(**report.to_dict()).model_dump(),
@@ -110,7 +111,7 @@ async def create_report(
     except (ReportNotFound, ReportPatientNotFound) as exc:
         _raise_domain_error(exc)
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"报告创建失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="报告创建失败", error=exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="报告创建过程中发生错误",
@@ -149,7 +150,7 @@ async def get_reports(
             message="报告列表查询成功",
         )
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"获取报告列表失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="获取报告列表失败", error=exc)
         return paginated_response(
             items=[],
             total=0,
@@ -181,7 +182,7 @@ async def get_report(
     except ReportNotFound as exc:
         _raise_domain_error(exc)
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"获取报告详情失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="获取报告详情失败", error=exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="获取报告详情过程中发生错误",
@@ -213,7 +214,8 @@ async def update_report(
         )
         logger.emit_event(
             LogLevel.INFO,
-            message=f"报告更新成功: {report.report_number} - {report.report_title}",
+            message="报告更新成功",
+            metadata={"report_id": report.id},
         )
         return success_response(
             data=ReportResponse(**report.to_dict()).model_dump(),
@@ -222,7 +224,7 @@ async def update_report(
     except (ReportNotFound, ReportNotEditable) as exc:
         _raise_domain_error(exc)
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"报告更新失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="报告更新失败", error=exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="报告更新过程中发生错误",
@@ -243,16 +245,20 @@ async def delete_report(
     ),
 ) -> dict[str, object]:
     try:
-        report_number = service.delete(
+        service.delete(
             request.report_id,
             actor_id=_actor_id(current_user),
         )
-        logger.emit_event(LogLevel.INFO, message=f"报告删除成功: {report_number}")
+        logger.emit_event(
+            LogLevel.INFO,
+            message="报告删除成功",
+            metadata={"report_id": request.report_id},
+        )
         return success_response(data=None, message="报告删除成功")
     except (ReportNotFound, ReportNotDeletable) as exc:
         _raise_domain_error(exc)
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"报告删除失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="报告删除失败", error=exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="报告删除过程中发生错误",

@@ -14,7 +14,8 @@ from app.core.config import (
 
 def test_settings_facade_exposes_registered_domain_fields() -> None:
     assert settings.DB_HOST == database_settings.DB_HOST
-    assert settings.LOGGING_SERVICE_URL == logging_settings.LOGGING_SERVICE_URL
+    assert settings.LOG_LEVEL == logging_settings.LOG_LEVEL
+    assert settings.LOG_FORMAT == logging_settings.LOG_FORMAT
     assert settings.PROJECT_NAME == "医疗影像诊断系统"
 
 

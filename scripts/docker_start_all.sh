@@ -47,8 +47,8 @@ mkdir -p infrastructure/mysql infrastructure/redis infrastructure/docker
 
 # 构建镜像
 echo "🔨 构建Docker镜像..."
-echo "   - 构建后端镜像..."
-"$COMPOSE" build backend
+echo "   - 构建后端和 MinIO 镜像..."
+"$COMPOSE" build backend minio
 
 echo "   - 构建前端镜像..."
 "$COMPOSE" build frontend

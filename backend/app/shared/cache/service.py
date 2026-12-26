@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import TypeVar, cast
 
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 from .contracts import AsyncCache
 from .keys import build_cache_key
@@ -34,7 +34,7 @@ class CacheAsideService:
                     return cast(T, cached_value)
             except Exception as exc:  # noqa: BLE001 - cache failure must fall back to DB.
                 logger.emit_event(
-                    LogLevel.WARNING, message=f"查询缓存读取失败，回退数据库: {exc}"
+                    LogLevel.WARNING, message="查询缓存读取失败，回退数据库", error=exc
                 )
 
         value = await loader()
@@ -43,7 +43,9 @@ class CacheAsideService:
             try:
                 await self._cache.set(key, value, ttl=ttl)
             except Exception as exc:  # noqa: BLE001 - cache write is best effort.
-                logger.emit_event(LogLevel.WARNING, message=f"查询缓存写入失败: {exc}")
+                logger.emit_event(
+                    LogLevel.WARNING, message="查询缓存写入失败", error=exc
+                )
         return value
 
 
@@ -61,7 +63,7 @@ class CacheGenerationService:
             return int(value) if value is not None else 0
         except Exception as exc:  # noqa: BLE001 - generation lookup must also fall back.
             logger.emit_event(
-                LogLevel.WARNING, message=f"缓存代际读取失败，回退数据库: {exc}"
+                LogLevel.WARNING, message="缓存代际读取失败，回退数据库", error=exc
             )
             return 0
 
@@ -77,5 +79,7 @@ class CacheGenerationService:
             except Exception as exc:  # noqa: BLE001 - committed DB writes remain successful.
                 logger.emit_event(
                     LogLevel.ERROR,
-                    message=f"缓存命名空间失效失败 {namespace}: {exc}",
+                    message="缓存命名空间失效失败",
+                    metadata={"namespace": namespace},
+                    error=exc,
                 )

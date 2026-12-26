@@ -38,8 +38,6 @@ services:
       kafka:
         condition: service_healthy
     environment:
-      LOGGING_KAFKA_TOPIC: ${LOGGING_KAFKA_TOPIC:-logging.events.v1}
-      LOGGING_KAFKA_PARTITIONS: ${LOGGING_KAFKA_PARTITIONS:-${KAFKA_NUM_PARTITIONS:-3}}
       AI_TASK_KAFKA_TOPIC: ${AI_TASK_KAFKA_TOPIC:-medical.image-ai.predict.v1}
       AI_TASK_KAFKA_PARTITIONS: ${AI_TASK_KAFKA_PARTITIONS:-${KAFKA_NUM_PARTITIONS:-3}}
       THUMBNAIL_TASK_KAFKA_TOPIC: ${THUMBNAIL_TASK_KAFKA_TOPIC:-medical.image-thumbnail.generate.v1}
@@ -49,17 +47,6 @@ services:
       - /bin/sh
       - -ec
       - |
-        /opt/kafka/bin/kafka-topics.sh \
-          --bootstrap-server kafka:9092 \
-          --create \
-          --if-not-exists \
-          --topic "$$LOGGING_KAFKA_TOPIC" \
-          --partitions "$$LOGGING_KAFKA_PARTITIONS" \
-          --replication-factor "$$KAFKA_REPLICATION_FACTOR"
-        /opt/kafka/bin/kafka-topics.sh \
-          --bootstrap-server kafka:9092 \
-          --describe \
-          --topic "$$LOGGING_KAFKA_TOPIC"
         /opt/kafka/bin/kafka-topics.sh \
           --bootstrap-server kafka:9092 \
           --create \
