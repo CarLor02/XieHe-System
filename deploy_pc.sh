@@ -244,6 +244,7 @@ generate_dotenv_files() {
     write_if_missing ".env.runtime" <<EOF
 ENVIRONMENT=production
 DEBUG=false
+DEBUG_SQL=false
 PYTHONPATH=/app
 MAX_UPLOAD_SIZE=104857600
 LOG_LEVEL=INFO

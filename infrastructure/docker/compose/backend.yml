@@ -6,6 +6,14 @@ x-object-storage: &object-storage
   MINIO_REGION: ${MINIO_REGION:-us-east-1}
   IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
 
+x-app-runtime: &app-runtime
+  PYTHONPATH: ${PYTHONPATH}
+  ENVIRONMENT: ${ENVIRONMENT}
+  DEBUG: ${DEBUG:-false}
+  DEBUG_SQL: ${DEBUG_SQL:-false}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+
 x-app-logging: &app-logging
   driver: local
   options:
@@ -39,11 +47,7 @@ services:
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     environment:
-      <<: *object-storage
-      PYTHONPATH: ${PYTHONPATH}
-      ENVIRONMENT: ${ENVIRONMENT}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_FORMAT: ${LOG_FORMAT:-json}
+      <<: [*app-runtime, *object-storage]
       DATABASE_URL: ${DATABASE_URL}
       REDIS_STATE_URL: ${REDIS_STATE_URL}
       REDIS_TIMEOUT: ${REDIS_TIMEOUT:-5}
@@ -104,11 +108,7 @@ services:
     healthcheck:
       disable: true
     environment:
-      <<: *object-storage
-      PYTHONPATH: ${PYTHONPATH}
-      ENVIRONMENT: ${ENVIRONMENT}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_FORMAT: ${LOG_FORMAT:-json}
+      <<: [*app-runtime, *object-storage]
       DATABASE_URL: ${DATABASE_URL}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
@@ -147,11 +147,7 @@ services:
     healthcheck:
       disable: true
     environment:
-      <<: *object-storage
-      PYTHONPATH: ${PYTHONPATH}
-      ENVIRONMENT: ${ENVIRONMENT}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_FORMAT: ${LOG_FORMAT:-json}
+      <<: [*app-runtime, *object-storage]
       DATABASE_URL: ${DATABASE_URL}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}

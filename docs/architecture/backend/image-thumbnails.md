@@ -85,8 +85,8 @@ Worker 内只有一个恢复扫描循环，周期处理：
 恢复数据或升级渲染版本后，在仓库根目录先预览待处理数量。确认 Kafka 和 `thumbnail-worker` 正常，再执行第二条命令。
 
 ```bash
-./scripts/compose.sh exec -T -e DEBUG=false backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --dry-run --batch-size 100
-./scripts/compose.sh exec -T -e DEBUG=false backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --batch-size 100
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --dry-run --batch-size 100
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --batch-size 100
 ```
 
 `--batch-size` 控制分页大小，默认扫描全部候选。可用 `--from-id` 指定起始影像 ID（含），用 `--limit` 限制扫描总数。预览中的 `queued` 表示候选数，包含 READY 但渲染版本落后的记录，预览本身不会入队。命令跳过当前原图和渲染版本已有的 READY 记录。发布失败时返回非零退出码，已提交的 PENDING 记录可由 Worker 恢复。

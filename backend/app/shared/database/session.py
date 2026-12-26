@@ -11,16 +11,16 @@ from sqlalchemy.pool import QueuePool
 from app.core.config import settings
 from app.shared.logging import LogLevel, logger
 
-# 配置日志
-
-# 数据库引擎配置
 SYNC_DATABASE_URL = settings.DATABASE_URL
 ASYNC_DATABASE_URL = settings.ASYNC_DATABASE_URL
+# SQLAlchemy 回显绕过应用日志脱敏，仅限开发环境显式开启，绑定参数始终隐藏。
+SQL_ECHO = settings.ENVIRONMENT == "development" and settings.DEBUG_SQL
 
 # 同步数据库引擎
 sync_engine = create_engine(
     SYNC_DATABASE_URL,
-    echo=settings.DEBUG,
+    echo=SQL_ECHO,
+    hide_parameters=True,
     pool_size=settings.DB_POOL_SIZE,
     max_overflow=settings.DB_MAX_OVERFLOW,
     pool_timeout=settings.DB_POOL_TIMEOUT,
@@ -38,7 +38,8 @@ sync_engine = create_engine(
 
 async_engine = create_async_engine(
     ASYNC_DATABASE_URL,
-    echo=settings.DEBUG,
+    echo=SQL_ECHO,
+    hide_parameters=True,
     pool_size=settings.DB_POOL_SIZE,
     max_overflow=settings.DB_MAX_OVERFLOW,
     pool_timeout=settings.DB_POOL_TIMEOUT,

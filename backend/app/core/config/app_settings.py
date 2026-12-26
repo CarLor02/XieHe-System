@@ -20,7 +20,7 @@ class AppSettings(BaseAppSettings):
     API_V1_STR: str = "/api/v1"
 
     ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     HOST: str = "0.0.0.0"
     PORT: int = 8000

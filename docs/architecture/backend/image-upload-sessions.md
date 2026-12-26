@@ -77,9 +77,9 @@ INITIALIZING -> READY -> COMPLETING -> COMPLETED
 在仓库根目录先用 `--dry-run` 核对数量和对象状态。确认不存在仍在传输的文件，且两个 Worker 和 Kafka 正常，再用相同范围执行 `--execute`。
 
 ```bash
-./scripts/compose.sh exec -T -e DEBUG=false backend python -m app.contexts.imaging.interface.cli.reconcile_stale_upload_sessions \
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.reconcile_stale_upload_sessions \
   --dry-run --stale-after-seconds 1800 --batch-size 100
-./scripts/compose.sh exec -T -e DEBUG=false backend python -m app.contexts.imaging.interface.cli.reconcile_stale_upload_sessions \
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.reconcile_stale_upload_sessions \
   --execute --stale-after-seconds 1800 --batch-size 100
 ```
 
