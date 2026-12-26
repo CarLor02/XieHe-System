@@ -28,7 +28,7 @@
 ### 技术栈
 - **框架**: FastAPI
 - **数据库**: MySQL
-- [状态 Redis](../deployment/redis.md) 保存认证状态和任务锁。
+- [状态 Redis](../deployment/database.md#状态-redis) 保存认证状态和任务锁。
 - **认证**: JWT (JSON Web Token)
 - **文件存储**: 本地存储 / 云存储
 

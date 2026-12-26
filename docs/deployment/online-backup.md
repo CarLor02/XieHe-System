@@ -395,14 +395,9 @@ docker exec -it "$NEW_MYSQL" mysql -uroot -p -e 'SHOW DATABASES'
 )
 ```
 
-按 snapshot.json 记录的 Git 和 Alembic 版本核对应用，注意后端入口会自动执行迁移。确认 Docker Compose 实际卷、SDK 内网地址、浏览器与模型签名端点和桶策略均指向经验证的新环境。演练端口不能直接用于容器内服务。核查令牌撤销和 API Key 状态，必要时要求重新登录。检查在途任务和租约，避免回滚[状态 Redis](redis.md) 的令牌黑名单或重放 Kafka 旧消息。
+按 snapshot.json 记录的 Git 和 Alembic 版本核对应用，注意后端入口会自动执行迁移。确认 Docker Compose 实际卷、SDK 内网地址、浏览器与模型签名端点和桶策略均指向经验证的新环境。演练端口不能直接用于容器内服务。核查令牌撤销和 API Key 状态，必要时要求重新登录。检查在途任务和租约，避免回滚[状态 Redis](database.md#状态-redis) 的令牌黑名单或重放 Kafka 旧消息。
 
-先在受控环境核对登录、权限、患者、影像、历史引用和报告。恢复缩略图 Worker 后按需补建缩略图，先预览。
-
-```bash
-./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --dry-run
-./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --batch-size 100
-```
+先在受控环境核对登录、权限、患者、影像、历史引用和报告。恢复缩略图 Worker 后按[分批回填](../architecture/backend/image-thumbnails.md#分批回填)先预览，再按需补建缩略图。
 
 验证完成再开放业务。切换后用新实例建立独立备份基线并恢复定时器。若需要回退，先重新封闭写入，确认没有需要合并的新数据后再切回原卷和配置。
 

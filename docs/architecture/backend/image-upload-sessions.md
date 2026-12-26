@@ -66,12 +66,24 @@ INITIALIZING -> READY -> COMPLETING -> COMPLETED
 - 统一会话表上线前产生的 `UPLOADING image_files`。
 
 对象存在且大小正确时补建或恢复正式影像；对象明确不存在时 abort multipart，并将新
-会话置为 `EXPIRED`，或软删除历史占位影像。历史分支只用于迁移兼容，不得成为新上传
-流程的依赖。对象大小不一致时不自动注册；对象存储不可用时不修改状态。
+会话置为 `EXPIRED`，或软删除历史占位影像。对象大小不一致时不自动注册；对象存储不可用时不修改状态。
 
 对账恢复批量 item 后会复用 AI task 唯一性规则并发布事件；恢复正式影像时同步登记
 缩略图 PENDING 记录。两个 Kafka 发布均发生在数据库提交后，失败不会撤销正式影像，
 但 CLI 会报告失败并返回非零状态。
+
+### 检查和修复过期会话
+
+在仓库根目录先用 `--dry-run` 核对数量和对象状态。确认不存在仍在传输的文件，且两个 Worker 和 Kafka 正常，再用相同范围执行 `--execute`。
+
+```bash
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.reconcile_stale_upload_sessions \
+  --dry-run --stale-after-seconds 1800 --batch-size 100
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.reconcile_stale_upload_sessions \
+  --execute --stale-after-seconds 1800 --batch-size 100
+```
+
+两种模式必须选一。可用 `--from-id` 和 `--limit` 限制扫描范围。`--batch-size` 只控制每页数量。查看 `recovered`、`expired`、`aborted` 和 `failed` 统计。若命令失败，先核对对象存储和 Kafka，再检查已恢复影像的任务状态。
 
 ## 配置
 

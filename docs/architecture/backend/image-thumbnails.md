@@ -49,7 +49,7 @@ sequenceDiagram
 ## 图像约束
 
 - 支持 PNG、JPEG、TIFF，TIFF 只取首帧；DICOM 和 OTHER 不调度。
-- 原图通过内部鉴权 GET 写入临时文件，不经过公网预签名 URL，不整体驻留内存。
+- Worker 使用应用账号，通过 SDK 将原图流式写入临时文件。
 - Pillow 转换在线程池执行，应用 EXIF 方向，最长限制为 `640x960`。
 - 使用 LANCZOS 保持比例缩放，不裁剪；输出 WebP quality 80。
 - 8 位灰度保持 `L`；无符号 16 位灰度必须先把 `0~65535` 线性映射到
@@ -79,3 +79,23 @@ Worker 内只有一个恢复扫描循环，周期处理：
 历史上没有派生记录的影像不会被运行时扫描器无界发现，而由显式 backfill CLI 处理。
 渲染版本落后的 READY 记录也由同一个 CLI 分批处理。这避免部署后突然对全部历史对象
 产生负载。
+
+## 分批回填
+
+恢复数据或升级渲染版本后，在仓库根目录先预览待处理数量。确认 Kafka 和 `thumbnail-worker` 正常，再执行第二条命令。
+
+```bash
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --dry-run --batch-size 100
+./scripts/compose.sh exec -T backend python -m app.contexts.imaging.interface.cli.backfill_thumbnails --batch-size 100
+```
+
+`--batch-size` 控制分页大小，默认扫描全部候选。可用 `--from-id` 指定起始影像 ID（含），用 `--limit` 限制扫描总数。预览中的 `queued` 表示候选数，包含 READY 但渲染版本落后的记录，预览本身不会入队。命令跳过当前原图和渲染版本已有的 READY 记录。发布失败时返回非零退出码，已提交的 PENDING 记录可由 Worker 恢复。
+
+```sql
+SELECT status, COUNT(*) FROM image_file_derivatives
+WHERE variant = 'CARD_THUMBNAIL' GROUP BY status;
+
+SELECT id, image_file_id, retry_count, last_error, next_retry_at
+FROM image_file_derivatives WHERE status = 'FAILED'
+ORDER BY updated_at DESC LIMIT 100;
+```

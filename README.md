@@ -9,7 +9,7 @@
 
 面向脊柱 X 光片的 AI 辅助分析系统，支持正位/侧位影像上传（MinIO 对象存储）、AI 自动测量、手动标注、报告生成等功能。
 
-RustFS 1.0.0 的并行部署和样本验证见 [部署说明](docs/deployment/rustfs-parallel.md)；当前业务连接仍使用 MinIO。
+RustFS 1.0.0 的并行部署和样本验证见 [部署说明](docs/deployment/rustfs.md)；当前业务连接仍使用 MinIO。
 
 生产环境的 MySQL 与影像备份需要单独部署。参阅[在线备份架构](docs/architecture/backend/online-backup.md)和[服务器部署、检查与恢复手册](docs/deployment/online-backup.md)。
 
@@ -52,17 +52,7 @@ RustFS 1.0.0 的并行部署和样本验证见 [部署说明](docs/deployment/ru
 
 ### 数据库设计
 
-系统使用 Alembic 管理迁移。活跃核心表：
-
-| 模块 | 核心表 |
-|---|---|
-| 用户 | `users`, `roles`, `permissions`, `departments`, `user_roles`, `role_permissions` |
-| 患者 | `patients`, `patient_visits` |
-| 影像 | `image_files`（含 `storage_bucket`/`object_key`）, `image_annotations`, `ai_tasks` |
-| 报告 | `diagnostic_reports`, `report_templates`, `report_findings`, `report_revisions` |
-| 系统 | `system_configs`, `system_logs`, `notifications` |
-
-> `studies` / `series` / `instances` 已废弃，仅保留向后兼容。新功能使用 `image_files`。
+表结构由 Alembic 管理。参阅[业务数据与持久化](docs/architecture/database/database-design.md)和 [MySQL 与状态 Redis 运维](docs/deployment/database.md)。
 
 ## 📁 项目结构
 
