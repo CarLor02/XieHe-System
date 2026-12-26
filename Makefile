@@ -1,6 +1,6 @@
 # 医疗影像诊断系统项目管理 Makefile
 
-.PHONY: help setup start stop status logs test format lint clean backup restore
+.PHONY: help setup start stop status logs test format lint clean
 
 # 默认目标
 help:
@@ -23,10 +23,6 @@ help:
 	@echo "  format        格式化代码"
 	@echo "  lint          代码检查"
 	@echo "  type-check    类型检查"
-	@echo ""
-	@echo "🗄️ 数据管理:"
-	@echo "  backup        备份数据库"
-	@echo "  restore       恢复数据库"
 	@echo "  clean         清理临时文件"
 	@echo ""
 	@echo "📊 项目管理:"
@@ -99,23 +95,6 @@ type-check:
 	@npm run type-check:web
 	@npm run type-check:mobile
 	@cd backend && uv run mypy
-
-# 🗄️ 数据管理
-backup:
-	@echo "💾 备份数据库..."
-	@if [ -f scripts/backup/backup_database.sh ]; then \
-		bash scripts/backup/backup_database.sh; \
-	else \
-		echo "❌ 找不到备份脚本"; \
-	fi
-
-restore:
-	@echo "🔄 恢复数据库..."
-	@if [ -f scripts/backup/restore_database.sh ]; then \
-		bash scripts/backup/restore_database.sh; \
-	else \
-		echo "❌ 找不到恢复脚本"; \
-	fi
 
 # 📊 项目管理
 progress:
