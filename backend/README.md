@@ -44,7 +44,7 @@ ENVIRONMENT=development NO_PROXY=localhost,127.0.0.1 uv run uvicorn app.main:app
 | --- | --- |
 | [access_control](app/contexts/access_control/) | 用户、角色、认证与头像。刷新令牌、黑名单和 API Key 使用[状态 Redis](../docs/deployment/database.md#状态-redis) |
 | [patients](app/contexts/patients/) | 列表、详情及影像筛选通过请求级 `AsyncSession` 直接查询 MySQL。档案摘要、完整档案和导出由独立仓储读取，未挂载公开档案路由 |
-| [teams](app/contexts/teams/) | 搜索、成员、申请和邀请按请求查库，命令仓储负责校验、写入和提交。成员列表每次核实查看者资格，移除成员后再次访问返回 403。影像通过 `TeamAccessService` 读取管理和分配权限，复用影像请求的数据库会话 |
+| [teams](app/contexts/teams/) | 搜索、成员、[申请与审批](../docs/business-logic/team/team-join-request-workflow.md)和邀请按请求查库，命令仓储负责校验、写入和提交。成员列表每次核实查看者资格，移除成员后再次访问返回 403。影像通过 `TeamAccessService` 读取管理和分配权限，复用影像请求的数据库会话 |
 | [dashboard](app/contexts/dashboard/) | `overview` 与 `stats` 复用同一只读用例，组合患者和当前身份可见的影像统计。前端根据患者和待处理影像生成待办 |
 | [imaging](app/contexts/imaging/) | 上传、可见性、标注、测量、批量导入与缩略图。API 和 Worker 通过 [Stellarmesh 存储客户端](app/shared/storage/) 访问私有桶 |
 | [object_lifecycle](app/contexts/object_lifecycle/) | 处理保留期限、过期对象扫描和清理。默认只读，任务通过 Redis 租约协调 |

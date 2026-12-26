@@ -57,8 +57,9 @@ flowchart LR
 | 移动端 | [Expo 运行与真机调试](mobile/README.md) · [应用架构](docs/architecture/mobile/expo-architecture.md) |
 | 接口与公共包 | [OpenAPI、客户端 SDK 与生成检查](apiContract/README.md) · [跨端业务规则](docs/architecture/frontend/shared-business-core.md) · [共享影像规则](docs/architecture/frontend/imaging/image-viewer/shared-imaging-core.md) |
 | 模型与数据导出 | [Python 3.12、权重与本地批量测量](model/README.md) · [导出已保存的 LabelMe 标注](docs/internal-scripts/export_labelme_dataset_by_filenames.md) |
+| 业务规则 | [团队加入与审批](docs/business-logic/team/team-join-request-workflow.md) · [标注与关键点绑定](docs/business-logic/image-view/measurement-keypoint-binding-rules.md) |
 | 扫描机 | [可选的本地 DICOM 索引服务](communication/README.md) |
-| 协作 | [开发规则](AGENTS.md) · [业务规则](docs/business-logic/) · [许可证](LICENSE) |
+| 协作 | [开发规则](AGENTS.md) · [许可证](LICENSE) |
 
 ## 维护与排障
 
