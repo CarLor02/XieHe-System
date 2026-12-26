@@ -118,7 +118,6 @@ def post_request(worker, req, environ, resp):
 # 环境变量配置
 raw_env = [
     f"DATABASE_URL={os.getenv('DATABASE_URL', '')}",
-    f"REDIS_URL={os.getenv('REDIS_URL', '')}",
     f"JWT_SECRET_KEY={os.getenv('JWT_SECRET_KEY', '')}",
     f"ENVIRONMENT={os.getenv('ENVIRONMENT', 'production')}",
 ]

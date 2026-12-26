@@ -3,7 +3,6 @@ import pytest
 from app.core.config import (
     CONFIG_REGISTRY,
     AppSettings,
-    CacheSettings,
     DatabaseSettings,
     RedisSettings,
     database_settings,
@@ -28,7 +27,6 @@ def test_config_registry_contains_expected_domains() -> None:
         "storage",
         "logging",
         "ai",
-        "cache",
         "concurrency",
         "mq",
         "external",
@@ -79,14 +77,6 @@ def test_redis_state_url_uses_environment_override(
     monkeypatch.setenv("REDIS_STATE_URL", "redis://redis:6379/2")
 
     assert RedisSettings().REDIS_STATE_URL == "redis://redis:6379/2"
-
-
-def test_query_cache_url_uses_separate_environment_override(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("REDIS_CACHE_URL", "redis://redis-cache:6379/3")
-
-    assert CacheSettings().REDIS_CACHE_URL == "redis://redis-cache:6379/3"
 
 
 def test_app_settings_parse_comma_separated_lists() -> None:

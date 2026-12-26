@@ -15,7 +15,6 @@ from app.contexts.system_management.infrastructure.probes import (
     host_health_probes,
     psutil_resource_probe,
 )
-from app.shared.cache.aiocache import query_cache
 from app.shared.redis import state_redis
 
 
@@ -56,23 +55,24 @@ async def test_cpu_health_check_does_not_block_for_sampling(
 
 
 @pytest.mark.asyncio
-async def test_redis_health_reports_state_and_query_cache_independently(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("available", [True, False])
+async def test_redis_health_reports_state_availability(
+    monkeypatch: pytest.MonkeyPatch, available: bool
 ) -> None:
-    async def state_unavailable() -> bool:
-        return False
+    async def ping() -> bool:
+        return available
 
-    async def cache_healthy() -> bool:
-        return True
+    monkeypatch.setattr(state_redis, "ping", ping)
+    probe = RedisHealthProbe(state_redis)
 
-    monkeypatch.setattr(state_redis, "ping", state_unavailable)
-    monkeypatch.setattr(query_cache, "ping", cache_healthy)
+    result = await probe.check()
+    expected = "healthy" if available else "unhealthy"
+    assert result.status == expected
+    assert result.details == {"state": expected}
 
-    result = await RedisHealthProbe(state_redis, query_cache).check()
-
-    assert result.status == "unhealthy"
-    assert result.details["state"] == "unhealthy"
-    assert result.details["query_cache"] == "healthy"
+    diagnostic = await probe.test()
+    assert diagnostic.passed is available
+    assert diagnostic.details == {"state": "ok" if available else "failed"}
 
 
 def test_system_management_probe_does_not_block_for_cpu_sampling(

@@ -55,7 +55,6 @@ from app.core.system.exceptions import (
     validation_exception_handler,
 )
 from app.core.system.request_context import request_id_var
-from app.shared.cache.aiocache import query_cache
 from app.shared.logging import LogLevel, logger
 from app.shared.redis import RedisStateUnavailable, state_redis
 from app.shared.storage import storage_service_client
@@ -81,17 +80,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await state_redis.start()
         logger.emit_event(LogLevel.INFO, message="✅ Redis状态存储连接成功")
     except Exception as e:
-        # Security-state operations fail closed until the state instance recovers.
+        # 恢复连接前，依赖令牌状态的请求必须返回 503。
         logger.emit_event(LogLevel.ERROR, message="❌ Redis状态存储连接失败", error=e)
-
-    try:
-        await query_cache.start()
-        logger.emit_event(LogLevel.INFO, message="✅ Redis查询缓存连接成功")
-    except Exception as e:
-        # Query services remain available and fall back to MySQL.
-        logger.emit_event(
-            LogLevel.WARNING, message="Redis查询缓存不可用，将回退数据库", error=e
-        )
 
     # 启动内部客户端与对象清理任务。
     try:
@@ -112,9 +102,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.emit_event(
             LogLevel.ERROR, message="❌ 影像任务 Publisher 启动失败", error=e
         )
-
-    # 这里可以添加其他启动时的初始化工作
-    # 例如：缓存预热、AI模型加载等
 
     yield
 
@@ -143,7 +130,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.emit_event(LogLevel.ERROR, message="❌ 数据库连接清理失败", error=e)
 
     try:
-        await query_cache.stop()
         await state_redis.stop()
         logger.emit_event(LogLevel.INFO, message="✅ Redis连接清理完成")
     except Exception as e:

@@ -7,7 +7,6 @@ from typing import Any, Iterator
 
 from .ai_settings import AiSettings, ai_settings
 from .app_settings import AppSettings, app_settings
-from .cache_settings import CacheSettings, cache_settings
 from .concurrency_settings import ConcurrencySettings, concurrency_settings
 from .database_settings import DatabaseSettings, database_settings
 from .development_settings import DevelopmentSettings, development_settings
@@ -27,7 +26,6 @@ CONFIG_REGISTRY = OrderedDict(
         ("storage", storage_settings),
         ("logging", logging_settings),
         ("ai", ai_settings),
-        ("cache", cache_settings),
         ("concurrency", concurrency_settings),
         ("mq", mq_settings),
         ("external", external_settings),
@@ -60,7 +58,6 @@ settings = Settings()
 __all__ = [
     "AiSettings",
     "AppSettings",
-    "CacheSettings",
     "CONFIG_REGISTRY",
     "ConcurrencySettings",
     "DatabaseSettings",
@@ -74,7 +71,6 @@ __all__ = [
     "StorageSettings",
     "ai_settings",
     "app_settings",
-    "cache_settings",
     "concurrency_settings",
     "database_settings",
     "development_settings",

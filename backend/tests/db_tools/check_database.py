@@ -114,7 +114,7 @@ class DatabaseTester:
 
     def test_redis_connection(self) -> Dict[str, Any]:
         """测试Redis连接"""
-        print("\n🔴 测试Redis缓存连接...")
+        print("\n🔴 测试状态 Redis 连接...")
 
         try:
             start_time = time.time()

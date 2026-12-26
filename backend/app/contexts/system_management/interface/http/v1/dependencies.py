@@ -19,7 +19,6 @@ from app.contexts.system_management.infrastructure.probes import (
     RedisHealthProbe,
     SqlAlchemyDatabaseHealthProbe,
 )
-from app.shared.cache.aiocache import query_cache
 from app.shared.database import get_db
 from app.shared.redis import state_redis
 
@@ -41,7 +40,7 @@ def get_health_check_service(
     return HealthCheckApplicationService(
         [
             SqlAlchemyDatabaseHealthProbe(db),
-            RedisHealthProbe(state_redis, query_cache),
+            RedisHealthProbe(state_redis),
             FileSystemHealthProbe(),
             MemoryHealthProbe(),
             CpuHealthProbe(),

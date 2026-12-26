@@ -6,7 +6,6 @@ readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "aiofiles==23.2.1",
-    "aiocache[redis]==0.12.3",
     "aiokafka==0.12.0",
     "alembic==1.13.1",
     "asyncmy==0.2.9",
@@ -115,7 +114,7 @@ allow_untyped_globals = true
 disable_error_code = ["arg-type", "attr-defined"]
 
 [[tool.mypy.overrides]]
-module = ["aiocache.*", "aiokafka.*"]
+module = ["aiokafka.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

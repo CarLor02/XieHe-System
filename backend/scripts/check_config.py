@@ -56,6 +56,12 @@ def validate_runtime_config() -> RuntimeConfigValidation:
     else:
         result["checks"]["database"] = "OK"
 
+    if not settings.REDIS_STATE_URL:
+        result["valid"] = False
+        result["errors"].append("Redis 状态实例地址未配置")
+    else:
+        result["checks"]["redis"] = "OK"
+
     if not settings.STORAGE_SERVICE_URL:
         result["valid"] = False
         result["errors"].append("Storage Service URL 未配置")
@@ -159,19 +165,9 @@ def check_redis() -> None:
     """检查Redis配置"""
     print_section("Redis配置检查")
 
-    # 检查配置参数
-    print_result("Redis状态实例", "INFO", settings.REDIS_STATE_URL)
-    print_result("Redis查询缓存实例", "INFO", settings.REDIS_CACHE_URL)
-    print_result(
-        "连接池大小", "INFO", str(setting_value("REDIS_POOL_SIZE", default=10))
-    )
-
-    # 检查Redis连接
-    try:
-        # 这里可以添加实际的Redis连接测试
-        print_result("Redis连接", "OK", "配置参数完整")
-    except Exception as e:
-        print_result("Redis连接", "FAILED", str(e))
+    print_result("Redis 状态实例", "OK" if settings.REDIS_STATE_URL else "FAILED")
+    print_result("连接池大小", "INFO", str(settings.REDIS_STATE_POOL_SIZE))
+    print_result("连接超时（秒）", "INFO", str(settings.REDIS_TIMEOUT))
 
 
 def check_security() -> None:

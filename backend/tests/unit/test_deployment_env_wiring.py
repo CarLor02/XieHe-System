@@ -33,8 +33,6 @@ def test_python_settings_load_concurrency_dotenv_files() -> None:
 
     assert '"dotenv/.env.concurrency"' in base_settings
     assert '"../dotenv/.env.concurrency"' in base_settings
-    assert '"dotenv/.env.cache"' in base_settings
-    assert '"../dotenv/.env.cache"' in base_settings
 
 
 def test_backend_compose_injects_python_settings_env_names() -> None:
