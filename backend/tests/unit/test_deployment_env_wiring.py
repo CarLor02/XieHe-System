@@ -21,7 +21,6 @@ def test_compose_wrapper_loads_all_required_dotenv_files() -> None:
         "dotenv/.env.minio",
         "dotenv/.env.kafka",
         "dotenv/.env.storage",
-        "dotenv/.env.logging",
         "dotenv/.env.concurrency",
         "dotenv/.env.backend",
         "dotenv/.env.frontend",
@@ -42,6 +41,8 @@ def test_backend_compose_injects_python_settings_env_names() -> None:
     backend_compose = read("infrastructure/docker/compose/backend.yml")
 
     for name in (
+        "LOG_LEVEL",
+        "LOG_FORMAT",
         "BACKEND_CORS_ORIGINS",
         "AI_OBJECT_CONCURRENCY_LIMIT",
         "BATCH_PRESIGN_CONCURRENCY_LIMIT",
@@ -75,7 +76,6 @@ def test_pc_deploy_generates_required_dotenv_files() -> None:
 
     for env_file in (
         ".env.kafka",
-        ".env.logging",
         ".env.concurrency",
         ".env.cache",
     ):

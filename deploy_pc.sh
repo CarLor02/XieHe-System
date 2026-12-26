@@ -237,7 +237,6 @@ generate_dotenv_files() {
     # 其他密钥（JWT、内部服务 Token）总是重新生成
     JWT_SECRET="$(generate_secret)"
     STORAGE_TOKEN="$(generate_secret | head -c 32)"
-    LOGGING_TOKEN="$(generate_secret | head -c 32)"
 
     # --- .env.runtime ---
     write_if_missing ".env.runtime" <<EOF
@@ -246,7 +245,7 @@ DEBUG=false
 PYTHONPATH=/app
 MAX_UPLOAD_SIZE=104857600
 LOG_LEVEL=INFO
-LOG_DIR=/app/logs
+LOG_FORMAT=json
 
 # Go 模块代理（国内网络必须，proxy.golang.org 被拦截）
 BUILD_GOPROXY=https://goproxy.cn,direct
@@ -352,30 +351,6 @@ STORAGE_SERVICE_IDLE_TIMEOUT=60s
 STORAGE_SERVICE_MAX_UPLOAD_BYTES=536870912
 IMAGE_FILE_BUCKET=medical-image-files
 USER_AVATAR_BUCKET=medical-user-avatars
-EOF
-
-    # --- .env.logging ---
-    write_if_missing ".env.logging" <<EOF
-LOGGING_SERVICE_TOKEN=${LOGGING_TOKEN}
-LOGGING_SERVICE_URL=http://logging-service:8091
-LOGGING_SERVICE_TIMEOUT=2.0
-
-LOGGING_CONSOLE_COLOR=true
-LOGGING_BATCH_FLUSH_MS=500
-LOGGING_QUEUE_SIZE=4096
-LOGGING_MAX_BATCH_SIZE=512
-
-LOGGING_KAFKA_BROKERS=kafka:9092
-LOGGING_KAFKA_TOPIC=medical.events.logging.v1
-LOGGING_KAFKA_PARTITIONS=4
-
-LOGGING_SERVICE_READ_HEADER_TIMEOUT=5s
-LOGGING_SERVICE_READ_TIMEOUT=10s
-LOGGING_SERVICE_WRITE_TIMEOUT=10s
-LOGGING_SERVICE_IDLE_TIMEOUT=60s
-LOGGING_SERVICE_SHUTDOWN_TIMEOUT=10s
-LOGGING_SPOOL_FILE=/var/lib/logging-service/spool/events.jsonl
-LOGGING_ERROR_AUDIT_FILE=/var/lib/logging-service/archive/error_audit.jsonl
 EOF
 
     # --- .env.concurrency ---
