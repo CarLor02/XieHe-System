@@ -33,7 +33,7 @@ class AiTaskMessageHandler:
         return SubscriberDecision.ACK
 
 
-async def _run_subscriber(index: int, stop_event: asyncio.Event) -> None:
+async def _run_subscriber(index: int) -> None:
     model = AiTaskHttpModelGateway(AiModelClient())
     processor = AiTaskProcessor(
         SqlAlchemyAiTaskExecutionRepository(),
@@ -48,13 +48,11 @@ async def _run_subscriber(index: int, stop_event: asyncio.Event) -> None:
             client_id=f"medical-image-ai-worker-{index}",
         )
     )
-    task = asyncio.create_task(subscriber.run(AiTaskMessageHandler(processor)))
     try:
-        await stop_event.wait()
+        await subscriber.run(AiTaskMessageHandler(processor))
+        raise RuntimeError("AI 任务订阅意外结束")
     finally:
         await subscriber.stop()
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
         await model.stop()
 
 
@@ -73,9 +71,13 @@ async def _run_worker() -> None:
         LogLevel.INFO,
         message=f"AI Worker 启动，消费者并发数: {concurrency}",
     )
-    await asyncio.gather(
-        *(_run_subscriber(index, stop_event) for index in range(concurrency))
-    )
+    # 宿主机重启时 Kafka 可能晚于 Worker 就绪。任一订阅退出都要让进程失败，
+    # 由容器重启策略重新建组，避免进程存活但已无人消费。
+    async with asyncio.TaskGroup() as group:
+        tasks = [group.create_task(_run_subscriber(i)) for i in range(concurrency)]
+        await stop_event.wait()
+        for task in tasks:
+            task.cancel()
 
 
 def main() -> None:

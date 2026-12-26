@@ -1,3 +1,7 @@
+import asyncio
+from contextlib import nullcontext
+from unittest.mock import AsyncMock
+
 import pytest
 
 from app.contexts.imaging.application import AiTaskProcessor
@@ -137,3 +141,20 @@ async def test_ai_worker_returns_retry_for_transient_terminal_error():
     assert outcome == "retry"
     assert repository.retry is not None
     assert repository.failed is None
+
+
+@pytest.mark.asyncio
+async def test_worker_exits_when_subscription_fails(monkeypatch):
+    from app.contexts.imaging.interface.worker import run_worker, runner
+
+    monkeypatch.setattr(runner.storage_clients, "open", lambda **kwargs: nullcontext())
+    monkeypatch.setattr(runner.settings, "AI_WORKER_CONCURRENCY", 1)
+    consumer = AsyncMock()
+    consumer.start.side_effect = ConnectionError("broker unavailable")
+    monkeypatch.setattr(runner, "KafkaConsumer", lambda **kwargs: consumer)
+
+    with pytest.raises(ExceptionGroup) as failure:
+        await asyncio.wait_for(run_worker(), timeout=1)
+
+    assert failure.value.subgroup(ConnectionError) is not None
+    consumer.stop.assert_awaited_once()

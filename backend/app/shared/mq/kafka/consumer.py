@@ -37,8 +37,7 @@ class KafkaConsumer:
         self._started = True
 
     async def stop(self) -> None:
-        if not self._started:
-            return
+        # 启动失败也可能已分配连接，aiokafka 的 stop 支持重复调用。
         self._started = False
         await self._consumer.stop()
 
