@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from .vault import Vault, command, digest, require
+from .vault import Failure, Vault, command, digest, require
 
 LOG = re.compile(r"([A-Za-z0-9_-]+)\.(\d{6,})")
 COORDINATE = re.compile(
@@ -103,7 +103,7 @@ class Source:
             "需要 MySQL 8.0 的 mysqlbinlog",
         )
         require(
-            self.sql("SHOW MASTER STATUS").split("\t")[2:] == [], "不支持 Binlog 过滤器"
+            len(self.sql("SHOW MASTER STATUS").split("\t")) == 2, "不支持 Binlog 过滤器"
         )
         return {
             "server_uuid": uuid,
@@ -133,7 +133,7 @@ class Source:
         with raw.open("rb") as stream:
             match = re.search(COORDINATE.pattern, stream.read(65536), re.MULTILINE)
         if match is None:
-            raise ValueError("导出文件中缺少受支持的 Binlog 坐标")
+            raise Failure("导出文件中缺少受支持的 Binlog 坐标")
         position = Position(match.group(1).decode(), int(match.group(2)))
         compressed = work / "dump.zst"
         command("zstd", "-q", "-T2", "-3", str(raw), "-o", str(compressed))
