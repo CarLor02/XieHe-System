@@ -162,7 +162,7 @@ RUN rm -rf /tmp/.XIN-unix /tmp/.X11-unix /tmp/.* \
 # 复制静态构建产物到Nginx目录
 COPY --from=builder /app/frontend/out /usr/share/nginx/html
 
-# 复制Nginx配置模板。启动时注入模型服务器 allowlist，避免把真实 IP 写进镜像。
+# 复制Nginx配置模板。仅替换两个业务桶名，保留 Nginx 自身变量。
 COPY frontend/nginx.conf /etc/nginx/nginx.conf.template
 
 # 暴露端口
@@ -172,5 +172,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -f http://localhost:3000/health || exit 1
 
-# 启动Nginx
-CMD ["/bin/sh", "-c", "export MODEL_STORAGE_ALLOWED_CIDR=\"${MODEL_STORAGE_ALLOWED_CIDR:-127.0.0.1/32}\" && envsubst '$$MODEL_STORAGE_ALLOWED_CIDR' < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf && nginx -g 'daemon off;'"]
+ENV IMAGE_FILE_BUCKET=medical-image-files USER_AVATAR_BUCKET=medical-user-avatars
+CMD ["/bin/sh", "-ec", "envsubst '$IMAGE_FILE_BUCKET $USER_AVATAR_BUCKET' < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf && exec nginx -g 'daemon off;'"]

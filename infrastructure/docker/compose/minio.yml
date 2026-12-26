@@ -41,16 +41,14 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?error}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?error}
-    # mc 会在配置目录写入别名和凭据，任务退出即丢弃。
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?请配置对象存储应用账号}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?请配置对象存储应用密钥}
+      IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
+      USER_AVATAR_BUCKET: ${USER_AVATAR_BUCKET:-medical-user-avatars}
     tmpfs:
       - /root/.mc
-    entrypoint: ['/bin/sh', '-ec']
-    command:
-      - |
-        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
-        for bucket in medical-image-files medical-user-avatars; do
-          mc mb --ignore-existing "local/$$bucket"
-          mc anonymous set none "local/$$bucket"
-        done
+    volumes:
+      - ../minio/init.sh:/init.sh:ro
+    entrypoint: ['/bin/sh', '/init.sh']
     networks:
       - medical_network

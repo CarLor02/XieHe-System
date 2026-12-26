@@ -21,14 +21,10 @@ services:
     container_name: medical_ai_ap
     restart: unless-stopped
     environment:
-      STORAGE_SERVICE_URL: ${STORAGE_SERVICE_URL:-http://storage-service:8090}
-      STORAGE_SERVICE_TOKEN: ${STORAGE_SERVICE_TOKEN:-dev-storage-service-token}
-      STORAGE_SERVICE_TIMEOUT: ${STORAGE_SERVICE_TIMEOUT:-30}
+      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
+      IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
     ports:
       - '${AI_AP_PORT_BIND:-0.0.0.0:8001:8001}'
-    depends_on:
-      storage-service:
-        condition: service_healthy
     networks:
       - medical_network
     healthcheck:
@@ -55,14 +51,10 @@ services:
     container_name: medical_ai_lat
     restart: unless-stopped
     environment:
-      STORAGE_SERVICE_URL: ${STORAGE_SERVICE_URL:-http://storage-service:8090}
-      STORAGE_SERVICE_TOKEN: ${STORAGE_SERVICE_TOKEN:-dev-storage-service-token}
-      STORAGE_SERVICE_TIMEOUT: ${STORAGE_SERVICE_TIMEOUT:-30}
+      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
+      IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
     ports:
       - '${AI_LAT_PORT_BIND:-0.0.0.0:8002:8002}'
-    depends_on:
-      storage-service:
-        condition: service_healthy
     networks:
       - medical_network
     healthcheck:

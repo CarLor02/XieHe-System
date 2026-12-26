@@ -55,7 +55,7 @@ echo "   - 构建前端镜像..."
 
 # 启动数据库、状态 Redis 和对象存储
 echo "🗄️ 启动数据库服务..."
-"$COMPOSE" up -d mysql redis minio minio-init storage-service
+"$COMPOSE" up -d mysql redis minio minio-init
 
 # 等待数据库启动
 echo "⏳ 等待数据库启动..."

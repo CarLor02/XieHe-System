@@ -1,3 +1,11 @@
+x-object-storage: &object-storage
+  STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-http://minio:9000}
+  STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?请配置对象存储应用账号}
+  STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?请配置对象存储应用密钥}
+  STORAGE_READ_TIMEOUT: ${STORAGE_READ_TIMEOUT:-30}
+  MINIO_REGION: ${MINIO_REGION:-us-east-1}
+  IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
+
 x-app-logging: &app-logging
   driver: local
   options:
@@ -31,6 +39,7 @@ services:
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     environment:
+      <<: *object-storage
       PYTHONPATH: ${PYTHONPATH}
       ENVIRONMENT: ${ENVIRONMENT}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -47,8 +56,7 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-${CORS_ORIGINS:-*}}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS}
-      STORAGE_SERVICE_URL: ${STORAGE_SERVICE_URL:-http://storage-service:8090}
-      STORAGE_SERVICE_TOKEN: ${STORAGE_SERVICE_TOKEN:-dev-storage-service-token}
+      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
       AI_AP_MEASUREMENT_OBJECT_URL: ${AI_AP_MEASUREMENT_OBJECT_URL:-}
       AI_LAT_MEASUREMENT_OBJECT_URL: ${AI_LAT_MEASUREMENT_OBJECT_URL:-}
       AI_OBJECT_CONCURRENCY_LIMIT: ${AI_OBJECT_CONCURRENCY_LIMIT:-50}
@@ -60,10 +68,12 @@ services:
       AI_TASK_KAFKA_TOPIC: ${AI_TASK_KAFKA_TOPIC:-medical.image-ai.predict.v1}
       THUMBNAIL_TASK_KAFKA_TOPIC: ${THUMBNAIL_TASK_KAFKA_TOPIC:-medical.image-thumbnail.generate.v1}
       BATCH_PRESIGN_CONCURRENCY_LIMIT: ${BATCH_PRESIGN_CONCURRENCY_LIMIT:-100}
-      IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:3030}
+      STORAGE_PRESIGN_EXPIRES_SECONDS: ${STORAGE_PRESIGN_EXPIRES_SECONDS:-900}
+      STORAGE_MULTIPART_PART_SIZE: ${STORAGE_MULTIPART_PART_SIZE:-8388608}
       USER_AVATAR_BUCKET: ${USER_AVATAR_BUCKET:-medical-user-avatars}
-      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,storage-service,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_storage_service,medical_backend,medical_frontend
-      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,storage-service,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_storage_service,medical_backend,medical_frontend
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend,medical_frontend
+      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend,medical_frontend
     ports:
       - '${BACKEND_PORT_BIND}'
     volumes:
@@ -73,8 +83,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      storage-service:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       kafka-init:
         condition: service_completed_successfully
     networks:
@@ -94,6 +104,7 @@ services:
     healthcheck:
       disable: true
     environment:
+      <<: *object-storage
       PYTHONPATH: ${PYTHONPATH}
       ENVIRONMENT: ${ENVIRONMENT}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -105,6 +116,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
       REDIS_STATE_URL: ${REDIS_STATE_URL}
+      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
       AI_AP_MEASUREMENT_OBJECT_URL: ${AI_AP_MEASUREMENT_OBJECT_URL:-}
       AI_LAT_MEASUREMENT_OBJECT_URL: ${AI_LAT_MEASUREMENT_OBJECT_URL:-}
       AI_MODEL_TIMEOUT: ${AI_MODEL_TIMEOUT:-30}
@@ -113,8 +125,8 @@ services:
       AI_TASK_KAFKA_TOPIC: ${AI_TASK_KAFKA_TOPIC:-medical.image-ai.predict.v1}
       AI_TASK_KAFKA_GROUP_ID: ${AI_TASK_KAFKA_GROUP_ID:-medical-image-ai-worker-v1}
       AI_WORKER_CONCURRENCY: ${AI_WORKER_CONCURRENCY:-2}
-      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,storage-service,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_storage_service,medical_backend
-      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,storage-service,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_storage_service,medical_backend
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend
+      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend
     depends_on:
       backend:
         condition: service_healthy
@@ -135,6 +147,7 @@ services:
     healthcheck:
       disable: true
     environment:
+      <<: *object-storage
       PYTHONPATH: ${PYTHONPATH}
       ENVIRONMENT: ${ENVIRONMENT}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -145,8 +158,6 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
-      STORAGE_SERVICE_URL: ${STORAGE_SERVICE_URL:-http://storage-service:8090}
-      STORAGE_SERVICE_TOKEN: ${STORAGE_SERVICE_TOKEN:-dev-storage-service-token}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       THUMBNAIL_TASK_KAFKA_TOPIC: ${THUMBNAIL_TASK_KAFKA_TOPIC:-medical.image-thumbnail.generate.v1}
       THUMBNAIL_TASK_KAFKA_GROUP_ID: ${THUMBNAIL_TASK_KAFKA_GROUP_ID:-medical-image-thumbnail-worker-v1}
@@ -154,13 +165,13 @@ services:
       THUMBNAIL_MAX_RETRIES: ${THUMBNAIL_MAX_RETRIES:-5}
       THUMBNAIL_REQUEUE_INTERVAL_SECONDS: ${THUMBNAIL_REQUEUE_INTERVAL_SECONDS:-60}
       THUMBNAIL_PROCESSING_LEASE_SECONDS: ${THUMBNAIL_PROCESSING_LEASE_SECONDS:-300}
-      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,minio,kafka,storage-service,backend,medical_mysql,medical_minio,medical_kafka,medical_storage_service,medical_backend
-      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,minio,kafka,storage-service,backend,medical_mysql,medical_minio,medical_kafka,medical_storage_service,medical_backend
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,minio,kafka,backend,medical_mysql,medical_minio,medical_kafka,medical_backend
+      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,minio,kafka,backend,medical_mysql,medical_minio,medical_kafka,medical_backend
     depends_on:
       backend:
         condition: service_healthy
-      storage-service:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       kafka-init:

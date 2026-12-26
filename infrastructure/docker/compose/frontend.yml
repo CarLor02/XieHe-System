@@ -24,15 +24,14 @@ services:
     container_name: medical_frontend
     restart: unless-stopped
     environment:
-      MODEL_STORAGE_ALLOWED_CIDR: ${MODEL_STORAGE_ALLOWED_CIDR:-127.0.0.1/32}
+      IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
+      USER_AVATAR_BUCKET: ${USER_AVATAR_BUCKET:-medical-user-avatars}
     ports:
       - '${FRONTEND_PORT_BIND}'
     depends_on:
       backend:
         condition: service_healthy
       minio:
-        condition: service_healthy
-      storage-service:
         condition: service_healthy
     networks:
       - medical_network

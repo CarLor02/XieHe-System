@@ -25,16 +25,6 @@ DOWNLOAD_STEPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         ("target=/var/cache/apt", "target=/var/lib/apt"),
     ),
     ("model/lat/Dockerfile", "uv sync", ("target=/root/.cache/uv",)),
-    (
-        "backend/app/services/storage-service/Dockerfile",
-        "go mod download",
-        ("target=/go/pkg/mod",),
-    ),
-    (
-        "backend/app/services/storage-service/Dockerfile",
-        "go build",
-        ("target=/go/pkg/mod", "target=/root/.cache/go-build"),
-    ),
 )
 
 

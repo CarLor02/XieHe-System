@@ -236,7 +236,9 @@ generate_dotenv_files() {
 
     # 其他密钥（JWT、内部服务 Token）总是重新生成
     JWT_SECRET="$(generate_secret)"
-    STORAGE_TOKEN="$(generate_secret | head -c 32)"
+    local app_key="xiehe-$(generate_secret | head -c 12)"
+    local app_secret
+    app_secret="$(generate_secret | head -c 40)"
 
     # --- .env.runtime ---
     write_if_missing ".env.runtime" <<EOF
@@ -275,7 +277,6 @@ MINIO_API_PORT_BIND=0.0.0.0:9000:9000
 MINIO_CONSOLE_PORT_BIND=127.0.0.1:9001:9001
 RUSTFS_API_PORT_BIND=127.0.0.1:9100:9000
 RUSTFS_CONSOLE_PORT_BIND=127.0.0.1:9101:9001
-STORAGE_SERVICE_PORT_BIND=127.0.0.1:8090:8090
 EOF
 
     # --- .env.database ---
@@ -328,17 +329,20 @@ EOF
 
     # --- .env.storage ---
     write_if_missing ".env.storage" <<EOF
-STORAGE_SERVICE_TOKEN=${STORAGE_TOKEN}
-STORAGE_SERVICE_URL=http://storage-service:8090
-STORAGE_SERVICE_TIMEOUT=30
-STORAGE_SERVICE_READ_HEADER_TIMEOUT=5s
-STORAGE_SERVICE_READ_TIMEOUT=30s
-STORAGE_SERVICE_WRITE_TIMEOUT=120s
-STORAGE_SERVICE_IDLE_TIMEOUT=60s
-STORAGE_SERVICE_MAX_UPLOAD_BYTES=536870912
+STORAGE_ACCESS_KEY=${app_key}
+STORAGE_SECRET_KEY=${app_secret}
+STORAGE_ENDPOINT=http://minio:9000
+STORAGE_AI_ENDPOINT=http://${LAN_IP}:3030
+STORAGE_READ_TIMEOUT=30
 IMAGE_FILE_BUCKET=medical-image-files
 USER_AVATAR_BUCKET=medical-user-avatars
 EOF
+    # 已有部署只补缺失的应用凭据，避免重启时轮换账号导致已签发的链接失效。
+    ensure_env_value ".env.storage" "STORAGE_ACCESS_KEY" "$app_key"
+    ensure_env_value ".env.storage" "STORAGE_SECRET_KEY" "$app_secret"
+    ensure_env_value ".env.storage" "STORAGE_ENDPOINT" "http://minio:9000"
+    ensure_env_value ".env.storage" "STORAGE_AI_ENDPOINT" "http://${LAN_IP}:3030"
+    chmod 600 "$DOTENV_DIR/.env.storage"
 
     # --- .env.concurrency ---
     write_if_missing ".env.concurrency" <<EOF
@@ -359,16 +363,12 @@ AI_AP_MEASUREMENT_OBJECT_URL=http://${LAN_IP}:8001/api/measurement
 AI_LAT_MEASUREMENT_OBJECT_URL=http://${LAN_IP}:8002/api/measurement
 EOF
 
-    # MODEL_STORAGE_ALLOWED_CIDR=0.0.0.0/0：单机部署时宿主机进程经 Docker NAT 进入容器，
-    # nginx 看到的源 IP 是 Docker bridge 网关（172.x.x.1），而非宿主机 LAN IP。
-    # CIDR 放全段，由 X-Storage-Service-Token 提供实际认证。
     write_if_missing ".env.frontend" <<EOF
 NEXT_PUBLIC_API_URL=http://${LAN_IP}:8080
 NEXT_PUBLIC_API_BASE_URL=http://${LAN_IP}:8080
 NEXT_PUBLIC_API_VERSION=v1
 # 同步数据模块：文件索引服务地址（运行在扫描机器上，IP 与本机不同时需手动修改）
 NEXT_PUBLIC_SYNC_SERVICE_URL=http://${LAN_IP}:9000
-MODEL_STORAGE_ALLOWED_CIDR=0.0.0.0/0
 EOF
 }
 
@@ -379,16 +379,9 @@ generate_ai_dotenv() {
     if [ -f "$file" ] && [ "$RESET_ENV" = "0" ]; then
         print_info "已存在，跳过: dotenv/.env.ai"; return
     fi
-    # 读取 storage token 供 Docker AI 容器使用（和 backend 同网络，直接访问 storage-service）
-    local storage_token=""
-    [ -f "$DOTENV_DIR/.env.storage" ] && \
-        storage_token=$(grep "^STORAGE_SERVICE_TOKEN=" "$DOTENV_DIR/.env.storage" | cut -d= -f2)
     cat > "$file" <<EOF
 AI_AP_PORT_BIND=0.0.0.0:8001:8001
 AI_LAT_PORT_BIND=0.0.0.0:8002:8002
-# Docker AI 容器与 storage-service 同在 medical_network，直接访问内部地址
-STORAGE_SERVICE_URL=http://storage-service:8090
-STORAGE_SERVICE_TOKEN=${storage_token}
 EOF
     print_success "已生成: dotenv/.env.ai"
 }
@@ -405,6 +398,7 @@ ai_compose() {
     local cmd=(docker compose)
     cmd+=(--env-file "$PROJECT_DIR/dotenv/.env.runtime")
     cmd+=(--env-file "$PROJECT_DIR/dotenv/.env.ai")
+    cmd+=(--env-file "$PROJECT_DIR/dotenv/.env.storage")
     cmd+=(-f "$PROJECT_DIR/infrastructure/docker/compose/base.yml")
     cmd+=(-f "$PROJECT_DIR/infrastructure/docker/compose/ai.yml")
     if [ "$USE_GPU" = "1" ]; then
@@ -439,7 +433,7 @@ build_docker_images() {
     export DOCKER_BUILDKIT=1
     export COMPOSE_DOCKER_CLI_BUILD=1
 
-    print_step "构建主系统镜像（backend / frontend / storage-service / minio）..."
+    print_step "构建主系统镜像（backend / frontend / minio）..."
     DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 main_compose build "${build_args[@]}" --build-arg BUILDKIT_INLINE_CACHE=1 || { print_error "主系统镜像构建失败"; exit 1; }
     print_success "主系统镜像构建完成"
 
@@ -579,16 +573,17 @@ update_ip_config() {
         [ -f "$f" ] && sed -i "s/${old_ip}/${LAN_IP}/g" "$f" \
             && print_success "已更新: $(basename "$f")"
     done
-    # .env.ai 里可能也有 LAN IP（手动 AI 提示用）
-    [ -f "$DOTENV_DIR/.env.ai" ] && sed -i "s/${old_ip}/${LAN_IP}/g" "$DOTENV_DIR/.env.ai"
+    sed -i "/^STORAGE_AI_ENDPOINT=/s/${old_ip}/${LAN_IP}/g" "$DOTENV_DIR/.env.storage"
 
     # 前端 IP 编译进了静态文件，必须重建
     print_step "重建前端镜像（IP 已编译进静态文件）..."
     main_compose build frontend || { print_error "前端重建失败"; exit 1; }
 
-    # 重启 backend（BACKEND_CORS_ORIGINS 变了）和 frontend
-    print_step "重启 backend 和 frontend..."
-    main_compose up -d --force-recreate backend frontend || { print_error "服务重启失败"; exit 1; }
+    print_step "重启后端、AI Worker 和前端..."
+    main_compose up -d --force-recreate backend ai-worker frontend || { print_error "服务重启失败"; exit 1; }
+    if [ -f "$DOTENV_DIR/.env.ai" ] && [ -n "$(ai_compose ps -q ai-ap ai-lat)" ]; then
+        ai_compose up -d
+    fi
 
     print_success "IP 更新完成！"
     echo ""
@@ -627,15 +622,11 @@ print_summary() {
     echo ""
     # 如没有 Docker AI，显示手动启动 AI 的命令
     if [ "$WITH_AI" != "1" ]; then
-        local storage_token=""
-        [ -f "$PROJECT_DIR/dotenv/.env.storage" ] && \
-            storage_token=$(grep "^STORAGE_SERVICE_TOKEN=" "$PROJECT_DIR/dotenv/.env.storage" | cut -d= -f2)
         echo -e "${CYAN}手动启动 AI 服务（如有模型权重）：${NC}"
         echo -e "  ${YELLOW}cd ${PROJECT_DIR}${NC}"
-        echo -e "  ${YELLOW}export STORAGE_SERVICE_URL=http://localhost:8090${NC}"
-        echo -e "  ${YELLOW}export STORAGE_SERVICE_TOKEN=${storage_token}${NC}"
-        echo -e "  ${YELLOW}uvicorn app:app --host 0.0.0.0 --port 8001 --app-dir model/ap &${NC}"
-        echo -e "  ${YELLOW}uvicorn app:app --host 0.0.0.0 --port 8002 --app-dir model/lat &${NC}"
+        echo -e "  ${YELLOW}export $(grep '^STORAGE_AI_ENDPOINT=' "$PROJECT_DIR/dotenv/.env.storage")${NC}"
+        echo -e "  ${YELLOW}./model/ap/start_host.sh${NC}"
+        echo -e "  ${YELLOW}./model/lat/start_host.sh${NC}"
         echo ""
         echo -e "${CYAN}IP 变更后更新配置：${NC}"
         echo -e "  ${YELLOW}./deploy_pc.sh --update-ip${NC}"

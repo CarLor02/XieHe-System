@@ -21,7 +21,6 @@ COMPOSE_FILES=(
   "infrastructure/docker/compose/mysql.yml"
   "infrastructure/docker/compose/minio.yml"
   "infrastructure/docker/compose/kafka.yml"
-  "infrastructure/docker/compose/storage-service.yml"
   "infrastructure/docker/compose/backend.yml"
   "infrastructure/docker/compose/frontend.yml"
 )
