@@ -39,14 +39,14 @@ backend/
 │   │   └── teams/               # 团队与邀请管理
 │   ├── core/
 │   │   ├── config/              # 分域配置（ai_settings, storage_settings …）
-│   │   └── system/              # logger、异常、并发控制
+│   │   └── system/              # 请求上下文、异常、并发控制
 │   ├── services/
-│   │   ├── logging-service/     # Go 日志服务
+│   │   ├── lib-go/              # Go 服务共享库
 │   │   └── storage-service/     # Go 对象存储网关（独立微服务）
-│   ├── shared/
-│   │   ├── database/            # SQLAlchemy session 管理
-│   │   └── storage/             # storage-service 客户端、模型与异常
-│   └── contracts/               # 与其他服务的接口契约（logging service 等）
+│   └── shared/
+│       ├── database/            # SQLAlchemy session 管理
+│       ├── logging/             # 标准输出、事件字段与敏感字段脱敏
+│       └── storage/             # storage-service 客户端、模型与异常
 ├── alembic/versions/            # 数据库迁移脚本
 └── tests/
     ├── unit/
@@ -230,11 +230,35 @@ uv run gunicorn app.main:app \
   --timeout 60
 ```
 
+## 应用日志
+
+后端、AI Worker 和缩略图 Worker 通过 `app.shared.logging` 写入标准输出。Python 标准库负责级别过滤，`stellarmesh-logging` 负责格式化和结构化字段脱敏。Uvicorn、启动脚本和第三方库仍使用各自的输出格式。
+
+在 `dotenv/.env.runtime` 中配置 `LOG_LEVEL`（默认 `INFO`，也支持 `DEBUG`、`WARNING`、`ERROR`）和 `LOG_FORMAT`（默认 `json`，本地可选 `pretty`）。Compose 修改配置后需要重建容器。以下命令在仓库根目录执行。
+
+```bash
+./scripts/compose.sh logs --tail=200 backend
+./scripts/compose.sh logs -f backend ai-worker thumbnail-worker
+./scripts/compose.sh logs --since=1h --no-log-prefix backend | grep -F '"level":"ERROR"'
+```
+
+排查接口故障时可用响应头 `X-Request-ID` 在日志中检索 `trace_id`。业务代码使用固定消息和必要的结构化字段，捕获异常时传入 `error=exc`。错误日志仅保留异常类型与栈帧位置。请勿把患者资料、令牌、签名链接或异常原文拼进消息，格式化器不会扫描消息正文。
+
+```python
+from app.shared.logging import LogLevel, logger
+
+logger.emit_event(LogLevel.INFO, message="任务已入队", metadata={"task_id": 42})
+```
+
+这三个容器分别使用 Docker `local` 驱动，每个文件上限 `20m`，最多 5 个文件，轮转后压缩。保留时间取决于写入量。删除或重建容器前应导出仍需保留的日志。长期业务审计由业务数据独立保存，影像标注历史仍在 MySQL 中。
+
+### 从旧部署升级
+
+1. 核实旧日志接口和 Kafka 日志主题没有外部调用方或消费者，按需归档历史日志。新版无需额外的日志环境文件，旧的 `LOG_DIR` 配置不再生效。
+2. 按正常流程构建并部署新版后端和两个 Worker，检查上面的日志命令以及 AI、缩略图任务。新部署仅初始化两个业务主题，保留已有 Kafka 数据。
+3. 如旧容器仍在运行，先用 `docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' medical_logging_service` 核对所属项目，再用 `docker stop medical_logging_service` 和 `docker rm medical_logging_service` 单独下线它。保留原有的 `xiehe-system_logging_service_data` 卷，以便回查或回滚。不要用 `down -v` 清理历史日志，也不要批量删除同项目下的可选服务。
+
 ## 🛠️ 常见问题
-
-### `[logging-service-fallback] logging-service emit failed: timed out`
-
-**不是错误**。后端通过 HTTP 向独立日志微服务发送结构化日志，本地未启动该服务时会打印此警告（每 30 秒一条），不影响任何业务功能，忽略即可。
 
 ### AI 预测返回 502
 

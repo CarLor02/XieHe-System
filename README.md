@@ -79,7 +79,8 @@ XieHe-System/
 ├── 📁 backend/           # 后端服务 (Python 3.11 + FastAPI)
 │   ├── app/
 │   │   ├── api/v1/      # REST API 路由与处理器
-│   │   ├── core/        # 配置、数据库、AI 引擎、日志
+│   │   ├── core/        # 系统配置、请求上下文与异常处理
+│   │   ├── shared/      # 数据库、缓存、消息队列、日志与存储客户端
 │   │   ├── models/      # SQLAlchemy ORM 模型
 │   │   └── services/    # storage-service（Go）、实时推送等
 │   ├── alembic/         # 数据库迁移脚本（0001→0004）

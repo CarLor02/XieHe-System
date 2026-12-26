@@ -26,21 +26,6 @@ DOWNLOAD_STEPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
     ("model/lat/Dockerfile", "uv sync", ("target=/root/.cache/uv",)),
     (
-        "backend/app/services/logging-service/Dockerfile",
-        "go mod download",
-        ("target=/go/pkg/mod",),
-    ),
-    (
-        "backend/app/services/logging-service/Dockerfile",
-        "go build",
-        ("target=/go/pkg/mod", "target=/root/.cache/go-build"),
-    ),
-    (
-        "backend/app/services/logging-service/Dockerfile",
-        "apk add",
-        ("target=/var/cache/apk",),
-    ),
-    (
         "backend/app/services/storage-service/Dockerfile",
         "go mod download",
         ("target=/go/pkg/mod",),
@@ -91,22 +76,17 @@ def test_dependency_download_steps_use_locked_buildkit_caches() -> None:
 
 
 def test_apk_download_steps_do_not_disable_the_cache() -> None:
-    apk_dockerfiles = (
-        "frontend/Dockerfile",
-        "backend/app/services/logging-service/Dockerfile",
+    instructions = _dockerfile_instructions(REPO_ROOT / "frontend/Dockerfile")
+    apk_instructions = [
+        instruction
+        for instruction in instructions
+        if instruction.startswith("RUN ") and "apk add" in instruction
+    ]
+
+    assert apk_instructions
+    assert all(
+        "apk add --no-cache" not in instruction for instruction in apk_instructions
     )
-
-    for relative_path in apk_dockerfiles:
-        apk_instructions = [
-            instruction
-            for instruction in _dockerfile_instructions(REPO_ROOT / relative_path)
-            if instruction.startswith("RUN ") and "apk add" in instruction
-        ]
-
-        assert apk_instructions
-        assert all(
-            "apk add --no-cache" not in instruction for instruction in apk_instructions
-        )
 
 
 def test_apt_download_steps_keep_packages_in_the_cache_mount() -> None:
