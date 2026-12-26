@@ -5,6 +5,8 @@ from typing import Any
 import numpy as np
 from ultralytics import YOLO
 
+from shared.infrastructure.weights import require_weights
+
 from ap.config import (
     CONF_THRESHOLD,
     MODEL_CANDIDATE_CONF_THRESHOLD,
@@ -23,11 +25,12 @@ pose_corner_model = None
 def load_models() -> None:
     global pose_model, pose_corner_model
 
-    if pose_model is None and POSE_MODEL_PATH.exists():
+    require_weights(POSE_MODEL_PATH, POSE_CORNER_MODEL_PATH)
+    if pose_model is None:
         print(f"Loading Pose model: {POSE_MODEL_PATH}")
         pose_model = YOLO(str(POSE_MODEL_PATH))
 
-    if pose_corner_model is None and POSE_CORNER_MODEL_PATH.exists():
+    if pose_corner_model is None:
         print(f"Loading Pose Corner model: {POSE_CORNER_MODEL_PATH}")
         pose_corner_model = YOLO(str(POSE_CORNER_MODEL_PATH))
 
@@ -41,7 +44,7 @@ def model_status() -> dict[str, bool]:
 
 def infer_pose(img: np.ndarray) -> dict[str, dict[str, float]]:
     if pose_model is None:
-        return {}
+        raise RuntimeError("pose_model 未加载")
 
     orig_h, orig_w = img.shape[:2]
     result = pose_model.predict(
@@ -163,7 +166,7 @@ def class_id_to_vertebra_name(class_id: int) -> str:
 
 def infer_pose_corner(img: np.ndarray) -> dict[str, dict[str, Any]]:
     if pose_corner_model is None:
-        return {}
+        raise RuntimeError("pose_corner_model 未加载")
 
     result = pose_corner_model.predict(
         img,

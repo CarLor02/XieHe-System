@@ -26,7 +26,10 @@ app = FastAPI(
 
 @app.get("/health")
 async def health_check():
-    return health_status()
+    health = health_status()
+    if health["status"] == "unavailable":
+        raise HTTPException(status_code=503, detail=health)
+    return health
 
 
 @app.post("/api/measurement", response_model=AnnotationsResponse, response_model_exclude_none=True)

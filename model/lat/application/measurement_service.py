@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from lat.domain.measurement_pipeline import derive_measurements_from_detection
-from lat.infrastructure.yolo_inference import get_inference_service
+from lat.infrastructure.yolo_inference import get_inference_service, models_loaded
 
 
 def load_measurement_models() -> None:
@@ -11,7 +11,7 @@ def load_measurement_models() -> None:
 
 
 def health_status() -> dict[str, str]:
-    return {"status": "healthy"}
+    return {"status": "healthy" if models_loaded() else "unavailable"}
 
 
 def measure_image(image, image_id: str = "lateral_spine") -> dict[str, Any]:

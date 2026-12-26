@@ -10,6 +10,8 @@ from typing import Any
 import numpy as np
 from ultralytics import YOLO
 
+from shared.infrastructure.weights import require_weights
+
 from lat.config import (
     CFH_CONF_THRESHOLD,
     CFH_MAX_DETECTIONS,
@@ -37,11 +39,7 @@ class InferenceService:
         """初始化模型"""
         print("🔧 初始化推理服务...")
 
-        # 检查模型文件
-        if not CORNER_MODEL_PATH.exists():
-            raise FileNotFoundError(f"Corner模型不存在: {CORNER_MODEL_PATH}")
-        if not CFH_MODEL_PATH.exists():
-            raise FileNotFoundError(f"CFH模型不存在: {CFH_MODEL_PATH}")
+        require_weights(CORNER_MODEL_PATH, CFH_MODEL_PATH)
 
         # 加载模型
         print(f"📦 加载Corner模型: {CORNER_MODEL_PATH}")
@@ -243,6 +241,11 @@ class InferenceService:
 
 # 全局推理服务实例
 _inference_service: InferenceService | None = None
+
+
+def models_loaded() -> bool:
+    # 单例仅在两份权重加载和契约校验都成功后才发布。
+    return _inference_service is not None
 
 
 def get_inference_service() -> InferenceService:

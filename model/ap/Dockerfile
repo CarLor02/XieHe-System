@@ -34,12 +34,8 @@ RUN --mount=type=cache,id=xiehe-model-uv,target=/root/.cache/uv,sharing=locked \
 COPY shared/ ./shared/
 COPY ap/ ./ap/
 
-# Prevent cached model file layers from reusing stale weights.
-ARG WEIGHTS_CACHE_BUST=0
-RUN echo "$WEIGHTS_CACHE_BUST" > /dev/null
-
-# Copy model weights
-COPY ap/weights/ ./ap/weights/
+# 权重已随服务目录复制，构建失败时保留正在运行的旧服务。
+RUN python -c "from ap.config import POSE_MODEL_PATH, POSE_CORNER_MODEL_PATH; from shared.infrastructure.weights import require_weights; require_weights(POSE_MODEL_PATH, POSE_CORNER_MODEL_PATH)"
 
 ENV YOLO_CONFIG_DIR=/tmp \
     MPLCONFIGDIR=/tmp/matplotlib

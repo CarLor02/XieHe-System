@@ -16,7 +16,9 @@ def load_measurement_models() -> None:
 
 
 def health_status() -> dict[str, Any]:
-    return {"status": "ok", **model_status(), "pose_lr_mode": "normalized"}
+    models = model_status()
+    status = "ok" if all(models.values()) else "unavailable"
+    return {"status": status, **models, "pose_lr_mode": "normalized"}
 
 
 def measure_image(image, image_id: str = "IMG001") -> dict[str, Any]:
