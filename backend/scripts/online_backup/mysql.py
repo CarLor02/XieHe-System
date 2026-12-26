@@ -116,6 +116,7 @@ class Source:
         raw = work / "dump.sql"
         self.execute(
             "mysqldump",
+            "--default-character-set=utf8mb4",
             "--single-transaction",
             "--quick",
             "--source-data=2",
