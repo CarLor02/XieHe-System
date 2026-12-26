@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { AnnotationSource } from '../../shared/domain/contracts';
 import { runAiMeasurement } from './run-ai-measurement';
 
 const callbacks = {
@@ -53,6 +54,49 @@ describe('runAiMeasurement', () => {
       state: {
         imageSize: { width: 100, height: 200 },
         measurements: [{ id: 'measurement-1', value: '10°' }],
+      },
+    });
+  });
+
+  it('hydrates lateral S1 and CFH from a single measurement response', async () => {
+    const left = { x: 10, y: 30 };
+    const right = { x: 40, y: 32 };
+    const cfh = {
+      center: { x: 60, y: 70 },
+      confidence: 0.9,
+      source: AnnotationSource.AI,
+    };
+    const measure = vi.fn().mockResolvedValue({
+      measurements: [],
+      vertebrae: [
+        {
+          label: 'S1',
+          corners: [left, right, left, right],
+          confidence: 0.9,
+          source: AnnotationSource.AI,
+        },
+      ],
+      cfh,
+    });
+
+    const result = await runAiMeasurement({
+      imageId: 12,
+      examType: '侧位X光片',
+      actualImageSize: { width: 100, height: 100 },
+      port: { measure },
+      ...callbacks,
+    });
+
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      status: 'ready',
+      state: {
+        cfhAnnotation: cfh,
+        keypoints: expect.arrayContaining([
+          expect.objectContaining({ id: 'S1-1', point: left }),
+          expect.objectContaining({ id: 'S1-2', point: right }),
+          expect.objectContaining({ id: 'CFH', point: cfh.center }),
+        ]),
       },
     });
   });

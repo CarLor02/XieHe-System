@@ -5,7 +5,7 @@
  *   侧位：model/lat/keypoints_service.py
  *   正位：model/ap/app.py
  *
- * corners 约定（与 aiDetectionUseCase 保持一致）：
+ * 检测层的 corners 顺序约定：
  *   [0]=TL(左上)  [1]=TR(右上)  [2]=BL(左下)  [3]=BR(右下)
  * 坐标系：图像像素坐标（左上角为原点，y 向下）
  */

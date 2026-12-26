@@ -11,52 +11,6 @@ export interface AiPoint {
   y: number;
 }
 
-export interface AiLateralVertebraDetection {
-  label: string;
-  confidence: number;
-  keypoints: AiPoint[];
-}
-
-export interface AiLateralKeypointResponse {
-  vertebrae?: AiLateralVertebraDetection[];
-  cfh?: {
-    center: AiPoint;
-    confidence?: number;
-  };
-  image_width?: number;
-  image_height?: number;
-}
-
-export interface AiFrontalPoseKeypoint extends AiPoint {
-  confidence?: number | { parsedValue?: number } | null;
-}
-
-export interface AiFrontalVertebraDetection {
-  corners?: {
-    top_left?: AiPoint;
-    topLeft?: AiPoint;
-    top_right?: AiPoint;
-    topRight?: AiPoint;
-    bottom_left?: AiPoint;
-    bottomLeft?: AiPoint;
-    bottom_right?: AiPoint;
-    bottomRight?: AiPoint;
-  };
-  confidence?: number;
-}
-
-export interface AiFrontalKeypointResponse {
-  pose_keypoints?: Record<string, AiFrontalPoseKeypoint>;
-  vertebrae?: Record<string, AiFrontalVertebraDetection>;
-}
-
-export interface NormalizedAiKeypointDetection {
-  vertebrae: VertebraAnnotation[];
-  cfh: CfhAnnotation | null;
-  vertebraCount: number;
-  pointCount: number;
-}
-
 export interface AiMeasurementInput {
   type: string;
   points: AiPoint[];

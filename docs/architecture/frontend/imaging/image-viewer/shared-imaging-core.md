@@ -60,7 +60,7 @@ packages/xiehe-imaging-core/src/
 ```ts
 import type { MeasurementData } from '@xiehe/imaging-core/contracts';
 import { decodeAnnotationDocument } from '@xiehe/imaging-core/annotation-document';
-import { normalizeAiDetectionResult } from '@xiehe/imaging-core/ai';
+import { runAiMeasurement } from '@xiehe/imaging-core/ai';
 import { getMeasurementDeriveVertebraOrder } from '@xiehe/imaging-core/anatomy';
 import { calculateMeasurementResults } from '@xiehe/imaging-core/measurements';
 import { getToolIdsForExamType } from '@xiehe/imaging-core/measurements';

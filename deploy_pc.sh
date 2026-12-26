@@ -369,9 +369,7 @@ JWT_SECRET_KEY=${JWT_SECRET}
 FORWARDED_ALLOW_IPS=*
 BACKEND_CORS_ORIGINS=http://${LAN_IP}:3030,http://localhost:3030
 AI_AP_MEASUREMENT_OBJECT_URL=http://${LAN_IP}:8001/api/measurement
-AI_FRONT_KEYPOINTS_OBJECT_URL=http://${LAN_IP}:8001/detect_keypoints_object
 AI_LAT_MEASUREMENT_OBJECT_URL=http://${LAN_IP}:8002/api/measurement
-AI_LATERAL_DETECT_OBJECT_URL=http://${LAN_IP}:8002/api/detect_object
 EOF
 
     # MODEL_STORAGE_ALLOWED_CIDR=0.0.0.0/0：单机部署时宿主机进程经 Docker NAT 进入容器，

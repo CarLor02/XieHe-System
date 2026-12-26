@@ -8,8 +8,6 @@ import type {
   ImageFileDownloadUrl,
   ImageFileDownloadUrlsResponse,
   ImageFileListQuery,
-  LateralDetectResponse,
-  DetectKeypointsResponse,
   PagedSearchQuery,
   PredictMeasurementsResponse,
 } from '@xiehe/api-contracts';
@@ -157,10 +155,6 @@ export function createImagingClient(http: HttpApi, client: HttpClient) {
         `/api/v1/image-files/${fileId}/ai/predict`,
         undefined,
         { responseMode: 'raw' }
-      ),
-    detectKeypoints: (fileId: string | number) =>
-      client.post<DetectKeypointsResponse | LateralDetectResponse>(
-        `/api/v1/image-files/${fileId}/ai/detect-keypoints`
       ),
   };
 }

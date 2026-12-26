@@ -4,8 +4,6 @@ import type {
 } from '../../generated';
 import type { PaginatedResult } from '@xiehe/api-client/contracts';
 import type {
-  AiFrontalKeypointResponse,
-  AiLateralKeypointResponse,
   AiMeasurementInput,
   AiMeasurementResponse,
 } from '@xiehe/imaging-core/ai';
@@ -259,14 +257,6 @@ export interface ImageImportBatchListQuery {
 export type ImageImportBatchListResult = PaginatedResult<ImageImportBatch>;
 export type ImageImportItemListResult = PaginatedResult<ImageImportItem>;
 export type UploadRecordListResult = PaginatedResult<UploadRecord>;
-
-export interface DetectKeypointsResponse extends AiFrontalKeypointResponse {
-  imageId: string;
-  imageWidth: number;
-  imageHeight: number;
-}
-
-export type LateralDetectResponse = AiLateralKeypointResponse;
 
 export interface PredictMeasurementsResponse extends AiMeasurementResponse {
   imageId: string;
