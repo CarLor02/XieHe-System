@@ -78,7 +78,7 @@ XieHe-System/
 ├── 📁 model/             # AI 推理服务
 │   ├── ap/       # 正位脊柱分析（端口 8001）
 │   ├── lat/          # 侧位脊柱分析（端口 8002）
-│   └── AI_HOST_DEPLOYMENT.md  # 权重目录与本地部署指南
+│   └── README.md    # 权重、启动与本地批量测量
 ├── 📁 mobile/       # React Native + Expo 移动端（Android + iOS）
 │   └── ui-prototype/     # 独立 HTML UI 参考原型
 ├── 📁 communication/     # 扫描机端 DICOM 文件索引服务（可选）
@@ -116,7 +116,7 @@ XieHe-System/
 ### 分别运行应用
 
 - [后端本地开发](backend/README.md)
-- [模型宿主机部署](model/AI_HOST_DEPLOYMENT.md)
+- [模型宿主机部署](model/README.md#宿主机启动)
 - [独立容器和跨机部署](docs/deployment/deploy_ai_service.md)
 
 前端单独开发时从仓库根目录运行以下命令。
@@ -158,7 +158,7 @@ npm run dev --workspace medical-imaging-frontend
 
 - [后端 README](backend/README.md)
 - [前端 README](frontend/README.md)
-- [AI 模型部署指南](model/AI_HOST_DEPLOYMENT.md)
+- [AI 模型部署指南](model/README.md#宿主机启动)
 - [项目文档](docs/README.md)
 - [前端环境变量说明](frontend/docs/ENVIRONMENT_VARIABLES.md)
 - [开发规则（AGENTS.md）](AGENTS.md)

@@ -1,7 +1,7 @@
 # AI inference services (optional, included by deploy_pc.sh --with-ai)
 # ap = 正面/front-view analysis  (port 8001)
 # lat    = 侧面/lateral-view analysis (port 8002)
-# NOTE: When running AI models on host (not in Docker), see model/AI_HOST_DEPLOYMENT.md
+# 模型权重和宿主机启动方式见 model/README.md
 
 services:
   ai-ap:

@@ -1,21 +1,16 @@
 # Docker 镜像构建排查
 
-构建命令：
+从仓库根目录单独构建前后端镜像。
 
 ```bash
 ./scripts/compose.sh build frontend backend
 ```
 
-此命令只构建镜像；验证构建不需要启动服务、执行数据库迁移或删除缓存/卷。
+此命令不会重启服务或执行数据库迁移。
 
 ## `apk add` 报 `Unable to open log: Permission denied`
 
-2026-10-21 在前端 builder 阶段复现该错误，退出码为 99。宿主机的
-`node:22-alpine` 标签实际指向带有其他项目 Compose/Caddy 标签的镜像：
-默认用户为 `65532:65532`，包含 Caddy，缺少 `node` 和 `npm`。构建继承该用户后，
-`apk` 无权写入 root 所有的 `/var/log/apk.log`。仅提升权限仍无法提供缺失的 Node 工具。
-
-只读检查本地镜像：
+如果前端构建时 `apk` 无权写入 `/var/log/apk.log`，先核对基础镜像、默认用户和工具。错误的本地镜像标签可能让构建继承其他应用的用户和文件系统。检查标签时可运行以下命令。
 
 ```bash
 docker image inspect node:22-alpine \
@@ -25,25 +20,13 @@ docker run --rm --entrypoint /bin/sh node:22-alpine \
 docker buildx imagetools inspect docker.io/library/node:22-alpine
 ```
 
-重新拉取官方镜像可修复本地标签，不影响已经运行的容器：
-
-```bash
-docker pull docker.io/library/node:22-alpine
-./scripts/compose.sh build frontend backend
-```
-
-前端 Dockerfile 现固定经过核对的官方多架构清单 digest，构建不会再把同名的本地
-业务产物当作 Node 基础镜像。升级时应从官方仓库核对并更新 digest，再验证
-`node --version`、`npm --version` 和完整构建。不要把业务产物标记为官方基础镜像名。
-
-本次已确认错误标签的内容和官方清单不同；未定位到最初覆盖该标签的操作记录，
-不据此推断覆盖者或操作方式。
+[前端 Dockerfile](../../frontend/Dockerfile) 固定官方多架构清单的 digest。更新 Node 基础镜像时先核对来源和 digest，验证 `node --version`、`npm --version` 和完整构建。不要将业务镜像标记为官方基础镜像名。
 
 ## MinIO 镜像
 
-旧部署分别从 Quay 拉取服务端和客户端，两个仓库的可用性相互独立。上游社区仓库已归档，[最后一次服务端发布](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z)提供源码构建说明。本项目用[同一个 Dockerfile](../../infrastructure/docker/minio/Dockerfile)打包 MinIO 2025-10-15 和 mc 2025-08-13，两个容器都使用本地镜像 `xiehe-minio:2025-10-15`。不需要单独拉取 mc。
+[同一个 Dockerfile](../../infrastructure/docker/minio/Dockerfile)打包 MinIO 2025-10-15 和 mc 2025-08-13。`minio` 和 `minio-init` 都使用本地镜像 `xiehe-minio:2025-10-15`，无需单独拉取 mc。
 
-### 现有服务器升级
+### 构建和检查
 
 先确认当前对象数据有可恢复的备份，保留原有项目名、`minio_data` 卷和 `dotenv/.env.minio` 凭据。提前构建镜像不会重启现有服务。服务器无法直连 Go 官方模块代理时，可在 `dotenv/.env.runtime` 中设置 `BUILD_GOPROXY=https://goproxy.cn,direct`，也可使用团队的 Go 模块代理。
 
