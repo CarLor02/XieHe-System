@@ -28,7 +28,7 @@
 ### 技术栈
 - **框架**: FastAPI
 - **数据库**: MySQL
-- **缓存**: Redis
+- [状态 Redis](../deployment/redis.md) 保存认证状态和任务锁。
 - **认证**: JWT (JSON Web Token)
 - **文件存储**: 本地存储 / 云存储
 
@@ -1402,7 +1402,6 @@ curl -X POST http://localhost:8000/api/v1/upload/image \
 - **缩略图**: 自动生成缩略图（可选）
 
 ### 6. 性能优化
-- **缓存策略**: 使用Redis缓存热点数据
 - **数据库连接池**: 最大连接数100
 - **异步处理**: AI分析等耗时操作使用后台任务
 - **CDN加速**: 静态资源使用CDN

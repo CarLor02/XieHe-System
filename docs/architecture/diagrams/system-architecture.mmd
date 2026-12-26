@@ -51,12 +51,8 @@ graph TB
             DB3[(MySQL 从库2)]
         end
         
-        subgraph "Redis集群"
-            R1[(Redis 节点1)]
-            R2[(Redis 节点2)]
-            R3[(Redis 节点3)]
-        end
-        
+        REDIS[(状态 Redis)]
+
         subgraph "文件存储"
             FS1[MinIO 节点1]
             FS2[MinIO 节点2]
@@ -106,9 +102,8 @@ graph TB
     DB1 --> DB2
     DB1 --> DB3
 
-    AUTH --> R1
-    PATIENT --> R2
-    IMAGE --> R3
+    AUTH -->|令牌与 API Key| REDIS
+    BE1 -->|对象清理任务锁| REDIS
 
     IMAGE --> FS1
     REPORT --> FS2
@@ -134,5 +129,5 @@ graph TB
     class U1,U2,U3,U4 userLayer
     class FE1,FE2,FE3,BE1,BE2,BE3,AI1,AI2 appLayer
     class AUTH,PATIENT,IMAGE,REPORT,NOTIFY,SYSTEM serviceLayer
-    class DB1,DB2,DB3,R1,R2,R3,FS1,FS2,FS3 dataLayer
+    class DB1,DB2,DB3,REDIS,FS1,FS2,FS3 dataLayer
     class PROM,GRAF,ELK,ALERT monitorLayer

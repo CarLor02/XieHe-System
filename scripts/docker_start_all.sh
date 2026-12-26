@@ -53,7 +53,7 @@ echo "   - 构建后端和 MinIO 镜像..."
 echo "   - 构建前端镜像..."
 "$COMPOSE" build frontend
 
-# 启动基础服务（数据库和缓存）
+# 启动数据库、状态 Redis 和对象存储
 echo "🗄️ 启动数据库服务..."
 "$COMPOSE" up -d mysql redis minio minio-init storage-service
 
@@ -89,7 +89,7 @@ while ! docker exec medical_redis redis-cli ping 2>/dev/null | grep -q PONG; do
     counter=$((counter + 1))
 done
 
-echo "✅ Redis缓存启动成功"
+echo "✅ 状态 Redis启动成功"
 
 # 启动应用服务
 echo "🚀 启动应用服务..."
@@ -141,7 +141,7 @@ echo "   ✅ 前端界面: http://localhost:3030"
 echo "   ✅ 后端API文档: http://localhost:8080/docs"
 echo "   ✅ 健康检查: http://localhost:8080/health"
 echo "   ✅ MySQL数据库: localhost:3306"
-echo "   ✅ Redis缓存: localhost:6380"
+echo "   ✅ 状态 Redis: localhost:6380"
 
 # 显示有用的命令
 echo ""
@@ -169,7 +169,7 @@ $(docker stats --no-stream --format "table {{.Container}}\t{{.CPUPerc}}\t{{.MemU
 - 前端: http://localhost:3030
 - 后端: http://localhost:8080
 - 数据库: localhost:3306
-- 缓存: localhost:6380
+- 状态 Redis: localhost:6380
 EOF
 
 echo ""

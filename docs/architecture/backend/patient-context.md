@@ -10,7 +10,7 @@ app/contexts/patients/
 │   └── errors.py          # 与 FastAPI 无关的领域异常
 ├── application/
 │   ├── ports/             # 按读取职责拆分的仓储端口
-│   ├── patient_service.py # 管理 API 用例与缓存编排
+│   ├── patient_service.py # 患者管理用例
 │   └── archive_service.py # 未挂载的档案读取用例
 ├── infrastructure/
 │   └── persistence/
@@ -27,4 +27,4 @@ app/contexts/patients/
 
 `app/api/v1/api.py` 只通过 `contexts.patients.interface` 的稳定出口挂载路由。旧的 `api/v1/endpoints/patients`、同步 `PatientService`、`PatientDAO` 以及迁移前的扁平模块均已移除，不提供兼容 re-export。
 
-当前公开 API 路径保持 `/api/v1/patients` 不变，并使用请求级 `AsyncSession`。患者档案旧路由此前未挂载；本轮只保留异步、可缓存的摘要和完整读取应用能力，不会意外扩大公开 API。
+公开 API 保持在 `/api/v1/patients` 下。列表和详情通过请求级 `AsyncSession` 直接查询 MySQL，影像筛选也使用同一条查询路径。档案摘要、完整档案和导出通过档案仓储读取，未挂载公开 HTTP 路由。

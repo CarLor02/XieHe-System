@@ -6,7 +6,7 @@ TEST_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEST_DIR"' EXIT
 mkdir -p "$TEST_DIR/project/scripts" "$TEST_DIR/project/dotenv" "$TEST_DIR/bin"
 cp "$PROJECT_DIR/scripts/compose.sh" "$TEST_DIR/project/scripts/"
-for name in runtime ports database redis cache minio kafka storage concurrency backend frontend; do
+for name in runtime ports database redis minio kafka storage concurrency backend frontend; do
   touch "$TEST_DIR/project/dotenv/.env.$name"
 done
 cat > "$TEST_DIR/bin/docker" <<'DOCKER'

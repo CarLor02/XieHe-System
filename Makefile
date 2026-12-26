@@ -149,4 +149,4 @@ info:
 	@echo "  前端端口: 3000"
 	@echo "  后端端口: 8080"
 	@echo "  数据库: MySQL (3306)"
-	@echo "  缓存: Redis (6379)"
+	@echo "  认证状态与任务锁: Redis (6379)"
