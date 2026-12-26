@@ -16,8 +16,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.system.errors import ErrorCode
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import error_response
+from app.shared.logging import LogLevel, logger
 from app.shared.redis import RedisStateUnavailable
 
 

@@ -19,8 +19,8 @@ from app.contexts.imaging.infrastructure.thumbnail import (
     PillowThumbnailGenerationGateway,
 )
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
 from app.shared.clock import utc_now_naive
+from app.shared.logging import LogLevel, logger
 from app.shared.mq.kafka import KafkaConsumer, KafkaSubscriber
 from app.shared.mq.subscriber import ReceivedMessage, SubscriberDecision
 from app.shared.storage import storage_service_client
@@ -112,4 +112,5 @@ async def run_worker() -> None:
 
 
 def main() -> None:
+    logger.service = "thumbnail-worker"
     asyncio.run(run_worker())

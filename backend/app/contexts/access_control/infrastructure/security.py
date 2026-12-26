@@ -15,7 +15,7 @@ from jwt import PyJWTError as JWTError
 from passlib.context import CryptContext
 
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 from app.shared.redis import StateStore, security_state_store
 
 # 密码加密上下文

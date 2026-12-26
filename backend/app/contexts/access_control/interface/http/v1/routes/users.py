@@ -6,8 +6,8 @@ from app.contexts.access_control.application import (
     AccessPrincipal,
     UserManagementService,
 )
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import ApiResponse, success_response
+from app.shared.logging import LogLevel, logger
 
 from ..dependencies import get_current_active_user, get_user_management_service
 from ..schemas.users import (

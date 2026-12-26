@@ -14,8 +14,8 @@ from app.contexts.access_control.application import (
     UserProfile,
 )
 from app.contexts.access_control.domain import AuthenticatedIdentity
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import ApiResponse, success_response
+from app.shared.logging import LogLevel, logger
 from app.shared.storage import StorageServiceError
 
 from ..dependencies import (

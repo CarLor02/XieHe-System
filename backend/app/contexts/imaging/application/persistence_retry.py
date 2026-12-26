@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TypeVar
 
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 from .errors import RetryablePersistenceError
 

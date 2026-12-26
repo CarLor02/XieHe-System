@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import TypeVar, cast
 
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 from .contracts import AsyncCache
 from .keys import build_cache_key

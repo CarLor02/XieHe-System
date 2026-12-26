@@ -53,9 +53,9 @@ from app.core.system.exceptions import (
     redis_state_unavailable_handler,
     validation_exception_handler,
 )
-from app.core.system.logger import LogLevel, logger
 from app.core.system.request_context import request_id_var
 from app.shared.cache.aiocache import query_cache
+from app.shared.logging import LogLevel, logger
 from app.shared.redis import RedisStateUnavailable, state_redis
 from app.shared.storage import storage_service_client
 

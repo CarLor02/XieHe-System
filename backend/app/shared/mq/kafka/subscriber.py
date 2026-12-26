@@ -6,7 +6,7 @@ import asyncio
 import json
 from collections.abc import Mapping
 
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 from app.shared.mq.subscriber import (
     MessageHandler,
     ReceivedMessage,

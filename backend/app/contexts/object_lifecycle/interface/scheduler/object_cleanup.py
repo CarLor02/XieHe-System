@@ -15,8 +15,8 @@ from app.contexts.object_lifecycle.infrastructure.storage import (
     StorageServiceObjectDeletionGateway,
 )
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
 from app.shared.database import SessionLocal
+from app.shared.logging import LogLevel, logger
 from app.shared.redis import RedisDistributedLock, RedisStateUnavailable
 
 OBJECT_CLEANUP_LEADER_LOCK_KEY = "locks:medical_backend:object_cleanup"

@@ -10,8 +10,8 @@ from app.contexts.access_control.interface.http.v1.dependencies import (
 )
 from app.contexts.reports.application import ReportGenerationApplicationService
 from app.contexts.reports.domain import ReportMeasurement, UnsupportedExamType
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import ApiResponse, success_response
+from app.shared.logging import LogLevel, logger
 
 from ..dependencies import get_report_generation_service
 from ..schemas import GenerateReportRequest

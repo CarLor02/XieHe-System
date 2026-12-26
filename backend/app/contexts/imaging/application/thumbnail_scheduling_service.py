@@ -9,7 +9,7 @@ from app.contexts.imaging.application.ports import (
     ThumbnailTaskPublisher,
 )
 from app.contexts.imaging.domain import supports_card_thumbnail
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 
 class ThumbnailSchedulingService:

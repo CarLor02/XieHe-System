@@ -13,7 +13,7 @@ from app.contexts.teams.domain import (
     TeamUserNotFound,
     TeamValidationError,
 )
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 
 def actor_id(current_user: AccessPrincipal) -> int:

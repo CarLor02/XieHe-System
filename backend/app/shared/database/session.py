@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import QueuePool
 
 from app.core.config import settings
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 # 配置日志
 

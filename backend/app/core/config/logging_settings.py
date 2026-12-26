@@ -1,21 +1,13 @@
-"""Local and internal logging-service configuration."""
+"""应用日志输出配置，文件保留策略由容器运行时负责。"""
 
-from __future__ import annotations
+from typing import Literal
 
 from .base import BaseAppSettings
 
 
 class LoggingSettings(BaseAppSettings):
-    """Settings for local logs and the Go logging-service client."""
-
-    LOG_LEVEL: str = "INFO"
-    LOG_FILE: str = "./logs/app.log"
-    LOG_MAX_SIZE: str = "10MB"
-    LOG_BACKUP_COUNT: int = 5
-
-    LOGGING_SERVICE_URL: str = "http://logging-service:8091"
-    LOGGING_SERVICE_TOKEN: str = "dev-logging-service-token"
-    LOGGING_SERVICE_TIMEOUT: float = 2.0
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    LOG_FORMAT: Literal["json", "pretty"] = "json"
 
 
 logging_settings = LoggingSettings()

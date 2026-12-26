@@ -12,8 +12,8 @@ from app.contexts.access_control.interface.http.v1.dependencies import (
     get_current_active_user,
 )
 from app.contexts.dashboard.application import DashboardQueryService
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import ApiResponse, success_response
+from app.shared.logging import LogLevel, logger
 
 from ..dependencies import get_dashboard_query_service
 from ..schemas import DashboardOverview

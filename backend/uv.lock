@@ -942,15 +942,6 @@ cryptography = [
 ]
 
 [[package]]
-name = "python-json-logger"
-version = "2.0.7"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4f/da/95963cebfc578dabd323d7263958dfb68898617912bb09327dd30e9c8d13/python-json-logger-2.0.7.tar.gz", hash = "sha256:23e7ec02d34237c5aa1e29a070193a4ea87583bb4e7f8fd06d3de8264c4b2e1c", size = 10508, upload-time = "2023-02-21T17:40:06.209Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/35/a6/145655273568ee78a581e734cf35beb9e33a370b29c5d3c8fee3744de29f/python_json_logger-2.0.7-py3-none-any.whl", hash = "sha256:f380b826a991ebbe3de4d897aeec42760035ac760345e57b812938dc8b35e2bd", size = 8067, upload-time = "2023-02-21T17:40:05.117Z" },
-]
-
-[[package]]
 name = "python-multipart"
 version = "0.0.6"
 source = { registry = "https://pypi.org/simple" }
@@ -1117,12 +1108,12 @@ wheels = [
 ]
 
 [[package]]
-name = "structlog"
-version = "23.2.0"
+name = "stellarmesh-logging"
+version = "0.5.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/99/4c/67e8cc235bbeb0a87053739c4c9d0619e3f284730ebdb2b34349488d9e8a/structlog-23.2.0.tar.gz", hash = "sha256:334666b94707f89dbc4c81a22a8ccd34449f0201d5b1ee097a030b577fa8c858", size = 749288, upload-time = "2023-10-09T14:56:18.602Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/62/76/194d507a11927e12cbd6cd16f1679407c06155be701e463f8f97a945b77d/stellarmesh_logging-0.5.1.tar.gz", hash = "sha256:ed62dc57fa2b01c8da95c7538873c19cd91327f9106bf4697e69efe11366dda6", size = 11291, upload-time = "2026-09-25T07:45:53.14Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fc/26/0f5f842dea4e93e28f7d4ed020021cf41ebd79572a06f12e273c8eac4db9/structlog-23.2.0-py3-none-any.whl", hash = "sha256:16a167e87b9fa7fae9a972d5d12805ef90e04857a93eba479d4be3801a6a1482", size = 62875, upload-time = "2023-10-09T14:56:16.76Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/47/eca17ed2cb1391076ef3ae1035c71ec96f2de3adffa8ec1bb2c92242b497/stellarmesh_logging-0.5.1-py3-none-any.whl", hash = "sha256:3b80b8c84703479aebbe99d1dc67f3e3f88597364fe39eb83cdfd97e8759c1ab", size = 7120, upload-time = "2026-09-25T07:45:52.031Z" },
 ]
 
 [[package]]
@@ -1392,14 +1383,13 @@ dependencies = [
     { name = "python-docx" },
     { name = "python-dotenv" },
     { name = "python-jose", extra = ["cryptography"] },
-    { name = "python-json-logger" },
     { name = "python-multipart" },
     { name = "redis" },
     { name = "reportlab" },
     { name = "requests" },
     { name = "sqlalchemy" },
     { name = "starlette" },
-    { name = "structlog" },
+    { name = "stellarmesh-logging" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -1454,14 +1444,13 @@ requires-dist = [
     { name = "python-docx", specifier = ">=1.1,<2" },
     { name = "python-dotenv", specifier = "==1.0.0" },
     { name = "python-jose", extras = ["cryptography"], specifier = "==3.3.0" },
-    { name = "python-json-logger", specifier = "==2.0.7" },
     { name = "python-multipart", specifier = "==0.0.6" },
     { name = "redis", specifier = ">=5.0.1,<9" },
     { name = "reportlab", specifier = ">=4.2,<5" },
     { name = "requests", specifier = "==2.31.0" },
     { name = "sqlalchemy", specifier = "==2.0.23" },
     { name = "starlette", specifier = "==0.27.0" },
-    { name = "structlog", specifier = "==23.2.0" },
+    { name = "stellarmesh-logging", specifier = "==0.5.1" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.24.0" },
 ]
 

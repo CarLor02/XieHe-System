@@ -16,9 +16,9 @@ from app.contexts.access_control.application import AccessPrincipal
 from app.contexts.access_control.interface.http.v1.dependencies import (
     get_current_active_user,
 )
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import ApiResponse, success_response
 from app.shared.database import get_db
+from app.shared.logging import LogLevel, logger
 
 from ..schemas.errors import (
     ClearedErrorsResult,

@@ -13,7 +13,6 @@ ENV_FILE_PATHS = (
     "dotenv/.env.minio",
     "dotenv/.env.storage",
     "dotenv/.env.kafka",
-    "dotenv/.env.logging",
     "dotenv/.env.concurrency",
     "dotenv/.env.backend",
     "../dotenv/.env.runtime",
@@ -23,7 +22,6 @@ ENV_FILE_PATHS = (
     "../dotenv/.env.minio",
     "../dotenv/.env.storage",
     "../dotenv/.env.kafka",
-    "../dotenv/.env.logging",
     "../dotenv/.env.concurrency",
     "../dotenv/.env.backend",
 )

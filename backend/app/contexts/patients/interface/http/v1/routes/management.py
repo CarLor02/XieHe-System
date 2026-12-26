@@ -13,13 +13,13 @@ from app.contexts.patients.domain import (
     PatientNotFound,
 )
 from app.core.system.exceptions import BusinessLogicException, ResourceNotFoundException
-from app.core.system.logger import LogLevel, logger
 from app.core.system.response import (
     ApiResponse,
     PaginatedData,
     paginated_response,
     success_response,
 )
+from app.shared.logging import LogLevel, logger
 
 from ..dependencies import get_patient_service
 from ..schemas import PatientCreate, PatientResponse

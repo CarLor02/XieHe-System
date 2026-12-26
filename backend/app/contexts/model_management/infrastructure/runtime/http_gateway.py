@@ -9,7 +9,7 @@ import httpx
 
 from app.contexts.model_management.application.ports import ModelTestFile
 from app.contexts.model_management.domain import ModelStatus
-from app.core.system.logger import LogLevel, logger
+from app.shared.logging import LogLevel, logger
 
 
 class HttpModelRuntimeGateway:
