@@ -34,7 +34,6 @@ interface UseMeasurementWorkflowOptions {
   standardDistance: number | null;
   standardDistancePoints: Point[];
   imageNaturalSize: ImageSize | null;
-  canUseKeypoints: boolean;
   isLateralView: boolean;
   isKeypointExam: boolean;
   keypoints: KeypointAnnotation[];
@@ -56,7 +55,6 @@ export function useMeasurementWorkflow({
   standardDistance,
   standardDistancePoints,
   imageNaturalSize,
-  canUseKeypoints,
   isLateralView,
   isKeypointExam,
   keypoints,
@@ -80,7 +78,6 @@ export function useMeasurementWorkflow({
       } = {}
     ) => {
       const typeId = getAnnotationTypeId(toolType);
-      const allowReplace = !canUseKeypoints || isLateralView;
       const pelvicMetadata = options.pelvicMode
         ? createPelvicMeasurementMetadata(options.pelvicMode)
         : undefined;
@@ -97,11 +94,9 @@ export function useMeasurementWorkflow({
             }
           : {}),
       };
-      const bindingRule = canUseKeypoints
-        ? pelvicMetadata
-          ? getMeasurementKeypointBindingRuleForMeasurement(bindingMeasurement)
-          : getMeasurementKeypointBindingRule(toolType)
-        : null;
+      const bindingRule = pelvicMetadata
+        ? getMeasurementKeypointBindingRuleForMeasurement(bindingMeasurement)
+        : getMeasurementKeypointBindingRule(toolType);
       const normalizedPoints = bindingRule
         ? bindingRule.normalizePoints(points).points
         : points;
@@ -114,7 +109,7 @@ export function useMeasurementWorkflow({
         standardDistancePoints,
         imageNaturalSize ?? { width: 0, height: 0 },
         {
-          allowReplace,
+          allowReplace: isLateralView,
           keypointSynced:
             bindingRule !== null ||
             Boolean(
@@ -127,7 +122,6 @@ export function useMeasurementWorkflow({
       );
 
       if (
-        canUseKeypoints &&
         isLateralView &&
         typeId === 'lateral-cobb' &&
         options.cobbEndpoints
@@ -193,7 +187,7 @@ export function useMeasurementWorkflow({
         return;
       }
 
-      if (canUseKeypoints && isLateralView && typeId !== 'ss') {
+      if (isLateralView && typeId !== 'ss') {
         let currentLayer = activeVertebraeLayer;
         let currentCfh = cfhAnnotation;
         for (let i = 0; i < normalizedPoints.length; i++) {
@@ -220,7 +214,6 @@ export function useMeasurementWorkflow({
     },
     [
       activeVertebraeLayer,
-      canUseKeypoints,
       cfhAnnotation,
       examType,
       imageNaturalSize,

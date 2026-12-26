@@ -1,18 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { apiSdk } from '@/infrastructure/http';
-import {
-  getAiKeypointDetectionResponse,
-  getAiMeasurementsResponse,
-} from '../aiMeasurementService';
+import { getAiMeasurementsResponse } from '../aiMeasurementService';
 
 describe('aiMeasurementService', () => {
   const predictSpy = jest.spyOn(apiSdk.imaging, 'predict');
-  const detectSpy = jest.spyOn(apiSdk.imaging, 'detectKeypoints');
 
   beforeEach(() => {
     predictSpy.mockReset();
-    detectSpy.mockReset();
   });
 
   it('requests AI measurements through the authenticated backend object proxy', async () => {
@@ -33,25 +28,5 @@ describe('aiMeasurementService', () => {
     });
 
     expect(predictSpy).toHaveBeenCalledWith('42');
-  });
-
-  it('passes numeric IDs to the legacy keypoint detection gateway', async () => {
-    detectSpy.mockResolvedValue({
-      imageId: 'IMG42',
-      imageWidth: 100,
-      imageHeight: 200,
-      pose_keypoints: {},
-      vertebrae: {},
-    });
-
-    await expect(getAiKeypointDetectionResponse('IMG00042')).resolves.toEqual({
-      imageId: 'IMG42',
-      imageWidth: 100,
-      imageHeight: 200,
-      pose_keypoints: {},
-      vertebrae: {},
-    });
-
-    expect(detectSpy).toHaveBeenCalledWith('42');
   });
 });

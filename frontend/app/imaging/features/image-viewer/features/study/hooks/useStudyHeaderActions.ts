@@ -15,9 +15,8 @@ import {
 import type { ImageData } from '@xiehe/imaging-core/editor';
 import { AnnotationBindings } from '@xiehe/imaging-core/bindings';
 import { saveMeasurements } from '@/app/imaging/features/image-viewer/features/measurements/application/usecases/saveMeasurementsUseCase';
-import { runAiMeasurementWorkflow } from '@/app/imaging/features/image-viewer/features/ai-measurement/usecases/aiMeasurementWorkflowUseCase';
+import { runAiMeasurementWorkflow } from '@/app/imaging/features/image-viewer/features/ai-measurement';
 import { KeypointAnnotation } from '@xiehe/imaging-core/keypoints';
-import type { LateralDetectionCache } from '@/app/imaging/features/image-viewer/features/measurement-keypoint-sync';
 
 interface UseStudyHeaderActionsOptions {
   imageId: string;
@@ -35,17 +34,10 @@ interface UseStudyHeaderActionsOptions {
   reportText: string;
   activeVertebraeLayer: VertebraAnnotation[];
   cfhAnnotation: CfhAnnotation | null;
-  canUseKeypoints: boolean;
-  isLateralView: boolean;
   setVertebraeLayer: Dispatch<SetStateAction<VertebraAnnotation[]>>;
   setKeypoints: Dispatch<SetStateAction<KeypointAnnotation[]>>;
   setShowVertebraeLayer: (isVisible: boolean) => void;
   setCfhAnnotation: Dispatch<SetStateAction<CfhAnnotation | null>>;
-  deriveInitialMeasurementsFromKeypoints: (
-    nextKeypoints: KeypointAnnotation[],
-    previousMeasurements: MeasurementData[]
-  ) => MeasurementData[];
-  lateralDetectionResultRef: MutableRefObject<LateralDetectionCache | null>;
   aiMeasurementIdsRef: MutableRefObject<Set<string>>;
   setSaveMessage: (message: string) => void;
   onAnnotationConflict?: (message: string) => void;
@@ -67,20 +59,15 @@ export function useStudyHeaderActions({
   reportText,
   activeVertebraeLayer,
   cfhAnnotation,
-  canUseKeypoints,
-  isLateralView,
   setVertebraeLayer,
   setKeypoints,
   setShowVertebraeLayer,
   setCfhAnnotation,
-  deriveInitialMeasurementsFromKeypoints,
-  lateralDetectionResultRef,
   aiMeasurementIdsRef,
   setSaveMessage,
   onAnnotationConflict,
 }: UseStudyHeaderActionsOptions) {
   const [isSaving, setIsSaving] = useState(false);
-  const [isAIDetecting, setIsAIDetecting] = useState(false);
   const [isAIMeasuring, setIsAIMeasuring] = useState(false);
 
   const handleAIMeasurement = useCallback(() => {
@@ -93,26 +80,17 @@ export function useStudyHeaderActions({
       setPointBindings,
       setSaveMessage,
       setIsAIMeasuring,
-      setIsAIDetecting,
-      canUseKeypoints,
-      isLateralView,
       setVertebraeLayer,
       setKeypoints,
       setShowVertebraeLayer,
       setCfhAnnotation,
-      deriveInitialMeasurementsFromKeypoints,
-      lateralDetectionResultRef,
       aiMeasurementIdsRef,
     });
   }, [
     aiMeasurementIdsRef,
-    canUseKeypoints,
-    deriveInitialMeasurementsFromKeypoints,
     imageData,
     imageId,
     imageNaturalSize,
-    isLateralView,
-    lateralDetectionResultRef,
     setCfhAnnotation,
     setImageNaturalSize,
     setKeypoints,
@@ -158,7 +136,6 @@ export function useStudyHeaderActions({
 
   return {
     isSaving,
-    isAIDetecting,
     isAIMeasuring,
     handleAIMeasurement,
     handleSaveMeasurements,

@@ -61,14 +61,11 @@ function openEditor(examType: string, annotation: unknown) {
   const editor = renderHook(() => {
     const [measurements, setMeasurements] = useState(prepared.measurements);
     const workflow = useMeasurementKeypointWorkflow({
-      imageId: '7',
       examType,
-      imageNaturalSize: context.imageNaturalSize,
       measurements,
       setMeasurements,
       standardDistance: null,
       calculationContext: context,
-      canUseKeypoints: true,
       isLateralView: examType === '侧位X光片',
       isKeypointExam: true,
       setSaveMessage: jest.fn(),

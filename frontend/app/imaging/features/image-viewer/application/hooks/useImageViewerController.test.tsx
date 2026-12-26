@@ -178,7 +178,6 @@ jest.mock('@/app/imaging/features/image-viewer/features/study', () => ({
   useStudyDataLoader: jest.fn(),
   useStudyHeaderActions: () => ({
     isSaving: false,
-    isAIDetecting: false,
     isAIMeasuring: false,
     handleAIMeasurement: jest.fn(),
     handleSaveMeasurements: handleSaveMeasurementsMock,
@@ -230,8 +229,6 @@ jest.mock(
       activeVertebraeLayer: activeVertebraeLayerMock,
       completeVertebraGroups: [],
       aiMeasurementIdsRef: { current: new Set() },
-      lateralDetectionResultRef: { current: null },
-      deriveInitialMeasurementsFromKeypoints: jest.fn(),
       recalculateExistingMeasurements: jest.fn(),
       restoreFixedMeasurementsFromKeypoints: restoreFixedMeasurementsMock,
       clearKeypointState: jest.fn(),

@@ -237,7 +237,6 @@ export function useImageViewerController({
   );
   const isLateralView = isLateralExamType(imageData.examType);
   const isKeypointExam = isKeypointSupportedExamType(imageData.examType);
-  const canUseKeypoints = true;
 
   const { calculationContext } = useMeasurementCalculation({
     standardDistance,
@@ -246,14 +245,11 @@ export function useImageViewerController({
   });
 
   const keypointWorkflow = useMeasurementKeypointWorkflow({
-    imageId,
     examType: imageData.examType,
-    imageNaturalSize,
     measurements,
     setMeasurements,
     standardDistance,
     calculationContext,
-    canUseKeypoints,
     isLateralView,
     isKeypointExam,
     setSaveMessage,
@@ -443,7 +439,6 @@ export function useImageViewerController({
     standardDistance,
     standardDistancePoints,
     imageNaturalSize,
-    canUseKeypoints,
     isLateralView,
     isKeypointExam,
     keypoints: keypointWorkflow.keypoints,
@@ -487,15 +482,10 @@ export function useImageViewerController({
     reportText,
     activeVertebraeLayer: keypointWorkflow.activeVertebraeLayer,
     cfhAnnotation: keypointWorkflow.cfhAnnotation,
-    canUseKeypoints,
-    isLateralView,
     setVertebraeLayer: keypointWorkflow.setVertebraeLayer,
     setKeypoints: keypointWorkflow.setKeypoints,
     setShowVertebraeLayer: keypointWorkflow.setShowVertebraeLayer,
     setCfhAnnotation: keypointWorkflow.setCfhAnnotation,
-    deriveInitialMeasurementsFromKeypoints:
-      keypointWorkflow.deriveInitialMeasurementsFromKeypoints,
-    lateralDetectionResultRef: keypointWorkflow.lateralDetectionResultRef,
     aiMeasurementIdsRef: keypointWorkflow.aiMeasurementIdsRef,
     setSaveMessage,
     onAnnotationConflict: setAnnotationConflictMessage,
@@ -1054,7 +1044,6 @@ export function useImageViewerController({
       saveMessage,
       isSaving: studyHeaderActions.isSaving,
       canUseKeypointTools: true,
-      isAIDetecting: studyHeaderActions.isAIDetecting,
       isAIMeasuring: studyHeaderActions.isAIMeasuring,
       hasVertebraeLayer,
       showVertebraeLayer: keypointWorkflow.showVertebraeLayer,

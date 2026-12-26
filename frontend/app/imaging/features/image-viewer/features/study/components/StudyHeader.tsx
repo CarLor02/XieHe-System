@@ -39,7 +39,6 @@ interface StudyHeaderProps {
   saveMessage: string;
   isSaving: boolean;
   canUseKeypointTools: boolean;
-  isAIDetecting: boolean;
   isAIMeasuring: boolean;
   hasVertebraeLayer: boolean;
   showVertebraeLayer: boolean;
@@ -55,7 +54,6 @@ export default function StudyHeader({
   saveMessage,
   isSaving,
   canUseKeypointTools,
-  isAIDetecting,
   isAIMeasuring,
   hasVertebraeLayer,
   showVertebraeLayer,
@@ -129,17 +127,16 @@ export default function StudyHeader({
             </button>
           )}
 
-          {/* AI测量按钮：测量完成后继续展示后台 AI 检测状态 */}
           <button
             onClick={onAIMeasure}
-            disabled={isAIMeasuring || isAIDetecting}
+            disabled={isAIMeasuring}
             className="text-white/80 hover:text-white px-2 py-2 rounded-lg hover:bg-white/10 text-sm whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 sm:px-3"
             title="使用AI自动测量"
           >
-            {isAIMeasuring || isAIDetecting ? (
+            {isAIMeasuring ? (
               <>
                 <i className="ri-loader-line w-4 h-4 flex items-center justify-center animate-spin"></i>
-                <span>{isAIMeasuring ? '测量中...' : 'AI检测中'}</span>
+                <span>测量中...</span>
               </>
             ) : (
               <>

@@ -116,12 +116,11 @@ the dependency graph and pure workflows live in core. Detailed rules are documen
 
 ### `features/ai-measurement`
 
-Owns AI measurement and AI keypoint detection workflows.
-
-- `usecases/aiDetectionUseCase.ts` runs AP/lateral keypoint detection.
-- `usecases/aiMeasurementWorkflowUseCase.ts` parses AI measurement responses,
-  scales points, filters S1-derived lateral data, updates bindings, and uses the
-  lateral detection cache for non-S1 derived measurements.
+The viewer requests measurements once through `ai/predict`.
+`@xiehe/imaging-core/ai` prepares the measurements, vertebrae, keypoints and
+femoral head center from the same response. The workflow in
+`usecases/aiMeasurementWorkflowUseCase.ts` applies that snapshot to the editor
+and clears manual point bindings.
 
 ### `features/bindings`
 

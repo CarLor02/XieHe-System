@@ -13,38 +13,11 @@ import {
 } from '@xiehe/imaging-core/contracts';
 import type { ImageData } from '@xiehe/imaging-core/editor';
 import { KeypointAnnotation } from '@xiehe/imaging-core/keypoints';
-import { detectLateralVertebrae } from '@/app/imaging/features/image-viewer/features/ai-measurement/usecases/aiDetectionUseCase';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger(
   'app.imaging.features.image.viewer.features.ai.measurement.usecases.aiMeasurementWorkflowUseCase'
 );
-
-export async function runLateralDetectionCache({
-  imageId,
-  lateralDetectionResultRef,
-}: {
-  imageId: string;
-  lateralDetectionResultRef: MutableRefObject<{
-    vertebrae: VertebraAnnotation[];
-    cfh: CfhAnnotation | null;
-  } | null>;
-}): Promise<void> {
-  lateralDetectionResultRef.current = null;
-
-  try {
-    const detectResult = await detectLateralVertebrae(imageId);
-    if (!detectResult || detectResult.vertebrae.length === 0) return;
-
-    lateralDetectionResultRef.current = detectResult;
-    logger.debug(
-      '[lateralDetection] 预检测完成，椎体数量:',
-      detectResult.vertebrae.length
-    );
-  } catch (error) {
-    logger.warn('[lateralDetection] 预检测失败，SS 绑定推导将不可用:', error);
-  }
-}
 
 export async function runAiMeasurementWorkflow({
   imageId,
@@ -55,7 +28,6 @@ export async function runAiMeasurementWorkflow({
   setPointBindings,
   setSaveMessage,
   setIsAIMeasuring,
-  setIsAIDetecting,
   setVertebraeLayer,
   setKeypoints,
   setShowVertebraeLayer,
@@ -70,21 +42,10 @@ export async function runAiMeasurementWorkflow({
   setPointBindings: (bindings: ReturnType<typeof createEmptyBindings>) => void;
   setSaveMessage: (message: string) => void;
   setIsAIMeasuring: (isMeasuring: boolean) => void;
-  setIsAIDetecting: (isDetecting: boolean) => void;
-  canUseKeypoints: boolean;
-  isLateralView: boolean;
   setVertebraeLayer: Dispatch<SetStateAction<VertebraAnnotation[]>>;
   setKeypoints: Dispatch<SetStateAction<KeypointAnnotation[]>>;
   setShowVertebraeLayer: (isVisible: boolean) => void;
   setCfhAnnotation: Dispatch<SetStateAction<CfhAnnotation | null>>;
-  deriveInitialMeasurementsFromKeypoints: (
-    nextKeypoints: KeypointAnnotation[],
-    previousMeasurements: MeasurementData[]
-  ) => MeasurementData[];
-  lateralDetectionResultRef: MutableRefObject<{
-    vertebrae: VertebraAnnotation[];
-    cfh: CfhAnnotation | null;
-  } | null>;
   aiMeasurementIdsRef: MutableRefObject<Set<string>>;
 }): Promise<void> {
   setIsAIMeasuring(true);
@@ -154,7 +115,6 @@ export async function runAiMeasurementWorkflow({
       if (!actualImageSize && prepared.imageSize) {
         setImageNaturalSize(prepared.imageSize);
       }
-      setIsAIDetecting(false);
     } else {
       setSaveMessage('AI测量完成，但未返回有效数据');
       setTimeout(() => setSaveMessage(''), 3000);

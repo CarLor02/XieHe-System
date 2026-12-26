@@ -5,6 +5,8 @@ import { expect, it, jest } from '@jest/globals';
 
 import { useMeasurementKeypointWorkflow } from '@/app/imaging/features/image-viewer/features/measurement-keypoint-sync/application/hooks/useMeasurementKeypointWorkflow';
 import { useMeasurementWorkflow } from '@/app/imaging/features/image-viewer/features/measurement-keypoint-sync/application/hooks/useMeasurementWorkflow';
+import { deriveInitialMeasurementsFromKeypoints } from '@xiehe/imaging-core/measurement-keypoint-sync';
+import { measurementValueCalculator } from '@/app/imaging/features/image-viewer/features/measurements/application/usecases/calculateMeasurementValue';
 import type { CalculationContext } from '@xiehe/imaging-core/measurements';
 import { KeypointAnnotation } from '@xiehe/imaging-core/keypoints';
 import {
@@ -51,6 +53,19 @@ function apGlobalCobbKeypoints(): KeypointAnnotation[] {
   ];
 }
 
+function initialCobbMeasurements(keypoints: KeypointAnnotation[]) {
+  return deriveInitialMeasurementsFromKeypoints({
+    previousMeasurements: [],
+    keypoints,
+    cfhAnnotation: null,
+    examType: '正位X光片',
+    isLateralView: false,
+    calculationContext,
+    aiMeasurementIds: new Set(),
+    calculator: measurementValueCalculator,
+  });
+}
+
 function isNumberedCobb(measurement: MeasurementData): boolean {
   return /^cobb\d+$/i.test(measurement.type);
 }
@@ -67,14 +82,11 @@ function WorkflowHarness({
   const [standardDistancePoints] = useState<Point[]>([]);
   const isLateralView = examType === '侧位X光片';
   const workflow = useMeasurementKeypointWorkflow({
-    imageId: 'image-1',
     examType,
-    imageNaturalSize: { width: 1000, height: 1000 },
     measurements,
     setMeasurements,
     standardDistance: null,
     calculationContext,
-    canUseKeypoints: true,
     isLateralView,
     isKeypointExam: true,
     setSaveMessage: jest.fn(),
@@ -87,7 +99,6 @@ function WorkflowHarness({
     standardDistance,
     standardDistancePoints,
     imageNaturalSize: { width: 1000, height: 1000 },
-    canUseKeypoints: true,
     isLateralView,
     isKeypointExam: true,
     keypoints: workflow.keypoints,
@@ -874,9 +885,7 @@ it('does not rebuild deleted AP Cobb measurements when hiding the detection laye
   act(() => {
     const initialKeypoints = apGlobalCobbKeypoints();
     latest!.workflow.setKeypoints(initialKeypoints);
-    latest!.setMeasurements(
-      latest!.workflow.deriveInitialMeasurementsFromKeypoints(initialKeypoints)
-    );
+    latest!.setMeasurements(initialCobbMeasurements(initialKeypoints));
     latest!.workflow.setShowVertebraeLayer(true);
   });
 
@@ -926,9 +935,7 @@ it('does not rebuild deleted AP Cobb measurements when keypoints are updated', a
   act(() => {
     const initialKeypoints = apGlobalCobbKeypoints();
     latest!.workflow.setKeypoints(initialKeypoints);
-    latest!.setMeasurements(
-      latest!.workflow.deriveInitialMeasurementsFromKeypoints(initialKeypoints)
-    );
+    latest!.setMeasurements(initialCobbMeasurements(initialKeypoints));
   });
 
   await waitFor(() => {

@@ -1,6 +1,5 @@
 import {
   Dispatch,
-  MutableRefObject,
   SetStateAction,
   useCallback,
   useEffect,
@@ -8,8 +7,6 @@ import {
 } from 'react';
 import {
   AnnotationSource,
-  CfhAnnotation,
-  ImageSize,
   MeasurementData,
   Point,
   VertebraAnnotation,
@@ -22,7 +19,6 @@ import {
   createTtsMeasurement,
   createVertebraCenterMeasurement,
   deriveMissingFixedMeasurementsFromKeypoints,
-  deriveInitialMeasurementsFromKeypoints as deriveInitialMeasurementsFromKeypointsUseCase,
   recalculateExistingMeasurementsFromKeypoints,
 } from '@xiehe/imaging-core/measurement-keypoint-sync';
 import {
@@ -64,7 +60,6 @@ import {
   syncAvailableLateralCobbEndpointsToKeypoints,
   syncCobbMeasurementToKeypoints,
 } from '@xiehe/imaging-core/measurement-keypoint-sync';
-import { runLateralDetectionCache } from '@/app/imaging/features/image-viewer/features/ai-measurement/usecases/aiMeasurementWorkflowUseCase';
 import {
   hydratePersistedKeypointState,
   type HydratedKeypointState,
@@ -83,23 +78,15 @@ function reportMeasurementDerivationError(error: unknown): void {
 }
 
 interface UseMeasurementKeypointWorkflowOptions {
-  imageId: string;
   examType: string;
-  imageNaturalSize: ImageSize | null;
   measurements: MeasurementData[];
   setMeasurements: Dispatch<SetStateAction<MeasurementData[]>>;
   standardDistance: number | null;
   calculationContext: CalculationContext;
-  canUseKeypoints: boolean;
   isLateralView: boolean;
   isKeypointExam: boolean;
   setSaveMessage: (message: string) => void;
   setShowStandardDistanceWarning: (value: boolean) => void;
-}
-
-export interface LateralDetectionCache {
-  vertebrae: VertebraAnnotation[];
-  cfh: CfhAnnotation | null;
 }
 
 function flashMessage(
@@ -124,14 +111,11 @@ function getKeypointIdsForLabelGroup(
 }
 
 export function useMeasurementKeypointWorkflow({
-  imageId,
   examType,
-  imageNaturalSize,
   measurements,
   setMeasurements,
   standardDistance,
   calculationContext,
-  canUseKeypoints,
   isLateralView,
   isKeypointExam,
   setSaveMessage,
@@ -151,26 +135,6 @@ export function useMeasurementKeypointWorkflow({
     clearKeypointLayer,
   } = useKeypointLayerState({ examType, isKeypointExam });
   const aiMeasurementIdsRef = useRef<Set<string>>(new Set());
-  const lateralDetectionResultRef = useRef<LateralDetectionCache | null>(null);
-
-  const deriveInitialMeasurementsFromKeypoints = useCallback(
-    (
-      nextKeypoints: KeypointAnnotation[],
-      previousMeasurements: MeasurementData[] = measurements
-    ): MeasurementData[] =>
-      deriveInitialMeasurementsFromKeypointsUseCase({
-        previousMeasurements,
-        keypoints: nextKeypoints,
-        cfhAnnotation,
-        examType,
-        isLateralView,
-        calculationContext,
-        aiMeasurementIds: aiMeasurementIdsRef.current,
-        calculator: measurementValueCalculator,
-        onDerivationError: reportMeasurementDerivationError,
-      }),
-    [calculationContext, cfhAnnotation, examType, isLateralView, measurements]
-  );
 
   const recalculateExistingMeasurements = useCallback(
     (
@@ -316,18 +280,6 @@ export function useMeasurementKeypointWorkflow({
     },
     [applyHydratedKeypointState]
   );
-
-  useEffect(() => {
-    if (!isLateralView || canUseKeypoints || !imageNaturalSize) return;
-    void runLateralDetectionCache({ imageId, lateralDetectionResultRef });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    imageId,
-    isLateralView,
-    canUseKeypoints,
-    imageNaturalSize?.width,
-    imageNaturalSize?.height,
-  ]);
 
   useEffect(() => {
     if (!isKeypointExam) return;
@@ -1019,10 +971,7 @@ export function useMeasurementKeypointWorkflow({
     setShowVertebraeLayer,
     activeVertebraeLayer,
     completeVertebraGroups,
-    aiMeasurementIdsRef: aiMeasurementIdsRef as MutableRefObject<Set<string>>,
-    lateralDetectionResultRef:
-      lateralDetectionResultRef as MutableRefObject<LateralDetectionCache | null>,
-    deriveInitialMeasurementsFromKeypoints,
+    aiMeasurementIdsRef,
     recalculateExistingMeasurements,
     restoreFixedMeasurementsFromKeypoints,
     restorePersistedKeypointState,

@@ -79,16 +79,10 @@ it('numbers AI Cobb measurements and uses the configured Cobb colors', async () 
       setPointBindings: jest.fn(),
       setSaveMessage: jest.fn(),
       setIsAIMeasuring: jest.fn(),
-      setIsAIDetecting: jest.fn(),
-      canUseKeypoints: false,
-      isLateralView: false,
       setVertebraeLayer: jest.fn(),
       setKeypoints: jest.fn(),
       setShowVertebraeLayer: jest.fn(),
       setCfhAnnotation: jest.fn(),
-      deriveInitialMeasurementsFromKeypoints: (_, previousMeasurements) =>
-        previousMeasurements,
-      lateralDetectionResultRef: { current: null },
       aiMeasurementIdsRef: { current: new Set<string>() },
     });
   } finally {
@@ -158,16 +152,10 @@ it('hydrates keypoint layer from the AI measurement response', async () => {
     setPointBindings: jest.fn(),
     setSaveMessage: jest.fn(),
     setIsAIMeasuring: jest.fn(),
-    setIsAIDetecting: jest.fn(),
-    canUseKeypoints: true,
-    isLateralView: false,
     setVertebraeLayer,
     setKeypoints,
     setShowVertebraeLayer,
     setCfhAnnotation: jest.fn(),
-    deriveInitialMeasurementsFromKeypoints: (_, previousMeasurements) =>
-      previousMeasurements,
-    lateralDetectionResultRef: { current: null },
     aiMeasurementIdsRef: { current: new Set<string>() },
   });
 
@@ -269,16 +257,10 @@ it.each(['左侧曲位', '右侧曲位'])(
       setPointBindings: jest.fn(),
       setSaveMessage: jest.fn(),
       setIsAIMeasuring: jest.fn(),
-      setIsAIDetecting: jest.fn(),
-      canUseKeypoints: true,
-      isLateralView: false,
       setVertebraeLayer,
       setKeypoints,
       setShowVertebraeLayer: jest.fn(),
       setCfhAnnotation: jest.fn(),
-      deriveInitialMeasurementsFromKeypoints: (_, previousMeasurements) =>
-        previousMeasurements,
-      lateralDetectionResultRef: { current: null },
       aiMeasurementIdsRef: { current: new Set<string>() },
     });
 

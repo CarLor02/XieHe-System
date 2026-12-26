@@ -24,7 +24,6 @@ function renderHeader(overrides: HeaderDataOverrides = {}) {
       saveMessage=""
       isSaving={false}
       canUseKeypointTools={true}
-      isAIDetecting={false}
       isAIMeasuring={false}
       hasVertebraeLayer={true}
       showVertebraeLayer={true}
