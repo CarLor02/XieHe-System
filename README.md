@@ -8,7 +8,8 @@
 
 1. 配置 [MySQL 与状态 Redis](docs/deployment/database.md)，确保后端连接探测与数据库 URL 指向同一个库。
 2. 配置 [MinIO 私有桶、应用账号和签名地址](docs/deployment/deploy_ai_service.md#对象存储配置)。浏览器和移动端需能访问公开签名入口，模型需能访问单独配置的取图入口。
-3. 按[前端配置](frontend/README.md#本地开发)设置浏览器可达的 API 根地址，核对[宿主机端口](dotenv/.env.ports.example)。完成配置后构建并启动。
+3. **单机默认一起启动正位和侧位模型**。先放好 [4 个模型权重文件](model/README.md#权重与推理约定)。使用外接模型或开发机没有权重时，在 `dotenv/.env.runtime` 设置 `COMPOSE_PROFILES=`，按[部署手册](docs/deployment/deploy_ai_service.md#独立部署或关闭本地模型)设置或清空两个模型地址。
+4. 按[前端配置](frontend/README.md#本地开发)设置浏览器可达的 API 根地址，核对[宿主机端口](dotenv/.env.ports.example)。完成配置后构建并启动。
 
 ```bash
 ./scripts/compose.sh config --quiet
@@ -19,7 +20,7 @@
 
 `minio-init` 和 `kafka-init` 是一次性任务，成功后以 0 退出。后端启动时自动执行 Alembic 迁移。常用端口为 Web 3030、后端 8080 和 MinIO 控制台 9001，实际绑定见 `dotenv/.env.ports`。通过后端的 `/health` 检查服务。
 
-默认 Compose 启动后台 Worker，**AI 推理服务与在线备份需要单独配置**。使用测量功能前准备[模型权重](model/README.md#权重与推理约定)并按[部署手册](docs/deployment/deploy_ai_service.md)启动 AP 和 LAT。生产环境另行安装[在线备份定时任务](docs/deployment/online-backup.md)。
+[默认配置](dotenv/.env.runtime.example)下，`ai-ap` 和 `ai-lat` 只在 Compose 内网提供服务。可用 `./scripts/compose.sh logs -f ai-ap ai-lat ai-worker` 查看模型和批量任务日志。生产环境另行安装[在线备份定时任务](docs/deployment/online-backup.md)。
 
 ## 运行架构
 

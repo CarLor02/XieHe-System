@@ -9,6 +9,8 @@
 | [AP](ap/config.py) | `model/ap/weights/` | `pose.pt`、`pose_corner.pt` | 8001 |
 | [LAT](lat/config.py) | `model/lat/weights/` | `corner_model.pt`、`cfh_model.pt` | 8002 |
 
+权重不随 Git 分发。构建和启动时均检查所需文件是否存在且非空。启动时任一权重加载失败会让服务退出。只有两份模型都加载完成，`GET /health` 才会返回 200。主系统使用[单机 Compose](../docs/deployment/deploy_ai_service.md#单机部署)，表中端口只在容器网络内可用。
+
 ### AP
 
 - 六点模型按画面左侧 `CL/IL/SL`、右侧 `CR/IR/SR` 训练和部署。检查 `GET /health` 中的 `pose_lr_mode` 为 `normalized`。服务不会交换左右标签。
@@ -31,7 +33,7 @@
 
 ## 宿主机启动
 
-安装 uv 0.12.10，放好权重。将示例地址换成模型可访问的主系统入口，后端和 AI Worker 的 `STORAGE_AI_ENDPOINT` 必须与此处完全一致。
+在主系统 `dotenv/.env.runtime` 设置 `COMPOSE_PROFILES=`，关闭本地模型容器。宿主机安装 uv 0.12.10，放好权重。将示例地址换成模型可访问的主系统入口，后端和 AI Worker 的 `STORAGE_AI_ENDPOINT` 必须与此处完全一致。
 
 ```bash
 export STORAGE_AI_ENDPOINT=http://192.168.1.10:3030
@@ -79,6 +81,6 @@ uv run --project model --locked --no-dev python model/lat/scripts/export_ai_meas
 修改依赖后运行 `uv lock --project model`，同时提交 `pyproject.toml` 和 `uv.lock`。PyTorch 和 torchvision 单独使用 CPU 索引。两个镜像共用依赖层，各自复制对应服务、权重和 `shared/`。
 
 ```bash
-docker build -f model/ap/Dockerfile -t xiehe-ai-ap:local model
-docker build -f model/lat/Dockerfile -t xiehe-ai-lat:local model
+./scripts/compose.sh build ai-ap ai-lat
+./scripts/compose.sh up -d --wait ai-ap ai-lat
 ```

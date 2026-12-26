@@ -73,7 +73,7 @@ Uvicorn、启动脚本和第三方库有各自的输出。API、AI Worker 和缩
 
 仅当 `ENVIRONMENT=development` 且 `DEBUG_SQL=true` 时，[同步和异步引擎](app/shared/database/session.py)才回显 SQL。仅在隔离开发库临时使用，例如从 `backend/` 启动 `ENVIRONMENT=development DEBUG_SQL=true uv run uvicorn app.main:app --port 8080`。两个引擎始终隐藏 SQLAlchemy 绑定参数。直接写进 SQL 文本的值仍可能出现在日志中，查询应使用参数绑定。
 
-三个容器各自使用 Docker `local` 驱动，每个文件最多 `20m`，最多 5 个文件，轮转后压缩。重建容器前先导出要保留的日志。长期标注审计随业务数据保存在 MySQL。
+API、两个 Worker 和正侧位模型容器各自使用 Docker `local` 驱动，每个文件最多 `20m`，最多 5 个文件，轮转后压缩。重建容器前先导出要保留的日志。长期标注审计随业务数据保存在 MySQL。
 
 ## 维护与测试
 
