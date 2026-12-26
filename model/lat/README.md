@@ -25,13 +25,12 @@ POST /api/measurement
 
 ```json
 {
-  "bucket": "medical-image-files",
-  "object_key": "path/to/image.png",
+  "image_url": "https://storage.example.com/medical-image-files/path/to/image.png?X-Amz-...",
   "image_id": "LAT001"
 }
 ```
 
-服务会从对象存储读取图片，一次性完成模型推理、关键点生成和测量项派生。旧的 `/api/detect`、`/api/detect_object`、`/api/keypoints`、`/api/detect_and_keypoints`、`/api/calculate_metrics` 不再暴露。
+服务按 `STORAGE_AI_ENDPOINT` 和 `IMAGE_FILE_BUCKET` 校验来源，再使用后端签发的短期 URL 读取图片，一次性完成模型推理、关键点生成和测量项派生。旧的 `/api/detect`、`/api/detect_object`、`/api/keypoints`、`/api/detect_and_keypoints`、`/api/calculate_metrics` 不再暴露。
 
 ## Local Run
 

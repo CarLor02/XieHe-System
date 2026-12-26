@@ -21,7 +21,6 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MODEL_ROOT="$PROJECT_ROOT/model"
-DOTENV_DIR="$PROJECT_ROOT/dotenv"
 LOG_DIR="$PROJECT_ROOT/logs/ai"
 PID_FILE="$SCRIPT_DIR/.ap.pid"
 LOG_FILE="$LOG_DIR/ap.log"
@@ -159,32 +158,10 @@ if is_running; then
     exit 1
 fi
 
-# 检查 .env.storage 文件
-echo -e "${YELLOW}检查配置文件...${NC}"
-if [ ! -f "$DOTENV_DIR/.env.storage" ]; then
-    echo -e "${RED}错误: 未找到 $DOTENV_DIR/.env.storage${NC}"
-    echo -e "${YELLOW}请从 .env.storage.example 创建 .env.storage 文件${NC}"
-    exit 1
-fi
-
-# 读取 STORAGE_SERVICE_TOKEN
-TOKEN=$(grep "^STORAGE_SERVICE_TOKEN=" "$DOTENV_DIR/.env.storage" | cut -d= -f2)
-if [ -z "$TOKEN" ]; then
-    echo -e "${RED}错误: STORAGE_SERVICE_TOKEN 未设置${NC}"
-    exit 1
-fi
-echo -e "${GREEN}✓ 读取到 STORAGE_SERVICE_TOKEN${NC}"
-
-# 检查 storage-service 是否可访问
-echo -e "${YELLOW}检查 storage-service 连接...${NC}"
-if curl -s -f http://localhost:8090/health > /dev/null 2>&1; then
-    echo -e "${GREEN}✓ storage-service 连接正常 (http://localhost:8090)${NC}"
-else
-    echo -e "${RED}✗ 无法连接到 storage-service (http://localhost:8090)${NC}"
-    echo -e "${YELLOW}请确保 storage-service 容器正在运行并暴露端口 8090${NC}"
-    echo -e "${YELLOW}参考: model/AI_HOST_DEPLOYMENT.md${NC}"
-    exit 1
-fi
+# 模型不读取后端的存储凭据，只需核对取图地址和桶。
+: "${STORAGE_AI_ENDPOINT:?请配置与后端相同的模型取图地址}"
+export STORAGE_AI_ENDPOINT
+export IMAGE_FILE_BUCKET="${IMAGE_FILE_BUCKET:-medical-image-files}"
 
 # AP/LAT 使用同一个锁定环境，避免启动到历史 Conda 或系统 Python。
 if ! command -v uv >/dev/null 2>&1; then
@@ -196,11 +173,6 @@ UVICORN_BIN="$MODEL_ROOT/.venv/bin/uvicorn"
 
 # 创建日志目录
 mkdir -p "$LOG_DIR"
-
-# 设置环境变量
-export STORAGE_SERVICE_URL="http://localhost:8090"
-export STORAGE_SERVICE_TOKEN="$TOKEN"
-export STORAGE_SERVICE_TIMEOUT="30"
 
 # 切换到模型根目录，确保 ap 和 shared 都可导入
 cd "$MODEL_ROOT"

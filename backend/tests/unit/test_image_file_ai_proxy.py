@@ -1,5 +1,7 @@
 import json
 from datetime import datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -24,6 +26,18 @@ from app.contexts.imaging.infrastructure.ai.measurement_gateway import (
 )
 from app.contexts.imaging.infrastructure.persistence import ImageFile
 from app.contexts.imaging.interface.http.v1.routes.predictions import router
+from app.shared.storage import storage_clients
+
+
+@pytest.fixture(autouse=True)
+def signer(monkeypatch):
+    sdk = AsyncMock()
+    sdk.presign_get.side_effect = [
+        SimpleNamespace(url="https://ai.example/image?signature=first"),
+        SimpleNamespace(url="https://ai.example/image?signature=second"),
+    ]
+    monkeypatch.setattr(storage_clients, "get", Mock(return_value=sdk))
+    return sdk
 
 
 def make_image(
@@ -78,7 +92,7 @@ async def test_ai_measurement_gateway_reuses_lifecycle_client(
     monkeypatch.setattr(
         measurement_gateway.AiModelClient,
         "measurement_url",
-        lambda _image: "http://ai/predict",
+        staticmethod(lambda _image: "http://ai/predict"),
     )
     await stop_ai_measurement_client()
     await start_ai_measurement_client(httpx.MockTransport(handler))
@@ -95,6 +109,10 @@ async def test_ai_measurement_gateway_reuses_lifecycle_client(
     assert second == {"ok": True}
     assert len(requests) == 2
     assert first_client is not None
+    assert (
+        json.loads(requests[0].content)["image_url"]
+        != json.loads(requests[1].content)["image_url"]
+    )
 
 
 @pytest.mark.asyncio
@@ -102,12 +120,12 @@ async def test_ai_measurement_gateway_maps_model_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(422, json={"detail": "invalid image"})
+        return httpx.Response(422, json={"detail": "invalid image?signature=secret"})
 
     monkeypatch.setattr(
         measurement_gateway.AiModelClient,
         "measurement_url",
-        lambda _image: "http://ai/predict",
+        staticmethod(lambda _image: "http://ai/predict"),
     )
     await stop_ai_measurement_client()
     await start_ai_measurement_client(httpx.MockTransport(handler))
@@ -120,7 +138,7 @@ async def test_ai_measurement_gateway_maps_model_error(
         await stop_ai_measurement_client()
 
     assert error.value.status_code == 422
-    assert "invalid image" in error.value.detail
+    assert "signature" not in error.value.detail
 
 
 @pytest.mark.asyncio
@@ -135,6 +153,7 @@ async def test_ai_gateway_selects_exam_specific_endpoint(
     monkeypatch: pytest.MonkeyPatch,
     description: str,
     expected_url: str,
+    signer,
 ) -> None:
     requests: list[httpx.Request] = []
 
@@ -165,10 +184,10 @@ async def test_ai_gateway_selects_exam_specific_endpoint(
     finally:
         await stop_ai_measurement_client()
 
+    signer.presign_get.assert_awaited_once_with("objects/image.png", expires_in=120)
     assert str(requests[0].url) == expected_url
     assert json.loads(requests[0].content) == {
-        "bucket": "medical-image-files",
-        "object_key": "objects/image.png",
+        "image_url": "https://ai.example/image?signature=first",
         "image_id": "IMG302",
     }
 

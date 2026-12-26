@@ -22,9 +22,7 @@ _client = ai_model_client
 class AiModelMeasurementGateway:
     async def predict(self, image: ImageFileRecord) -> JsonObject:
         try:
-            url = AiModelClient.measurement_url(image)
-            payload = AiModelClient.object_payload(image)
-            return cast(JsonObject, await _client.post(url, payload))
+            return cast(JsonObject, await _client.predict(image))
         except AiModelRequestError as exc:
             raise AiMeasurementUnavailableError(
                 str(exc.detail),

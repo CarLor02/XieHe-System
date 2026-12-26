@@ -6,8 +6,10 @@ import asyncio
 from typing import Any
 
 import httpx
+from stellarmesh_objectstorage import StorageError
 
 from app.core.config import settings
+from app.shared.storage import storage_clients
 
 
 class AiModelRequestError(RuntimeError):
@@ -60,14 +62,6 @@ class AiModelClient:
                 await client.aclose()
 
     @staticmethod
-    def object_payload(image: Any) -> dict[str, str]:
-        return {
-            "bucket": image.storage_bucket,
-            "object_key": image.object_key,
-            "image_id": f"IMG{image.id}",
-        }
-
-    @staticmethod
     def measurement_url(image: Any) -> str:
         url = (
             settings.AI_LAT_MEASUREMENT_OBJECT_URL
@@ -89,14 +83,9 @@ class AiModelClient:
             ) from exc
 
         if response.status_code >= 400:
-            try:
-                detail = response.json()
-            except ValueError:
-                detail = response.text
+            # 模型校验错误可能回显请求体，禁止把签名 URL 返回用户或保存到任务记录。
             raise AiModelRequestError(
-                str(detail),
-                status_code=response.status_code,
-                detail=detail,
+                "AI 模型测量失败", status_code=response.status_code
             )
 
         try:
@@ -108,9 +97,15 @@ class AiModelClient:
         return response_payload
 
     async def predict(self, image: Any) -> dict[str, Any]:
+        url = self.measurement_url(image)
+        # 队列只持久化对象引用，领取任务或重试时才签发短期只读链接。
+        try:
+            storage = storage_clients.get(image.storage_bucket, for_ai=True)
+            signed = await storage.presign_get(image.object_key, expires_in=120)
+        except StorageError as exc:
+            raise AiModelRequestError("AI 原图签名失败") from exc
         return await self.post(
-            self.measurement_url(image),
-            self.object_payload(image),
+            url, {"image_url": signed.url, "image_id": f"IMG{image.id}"}
         )
 
 

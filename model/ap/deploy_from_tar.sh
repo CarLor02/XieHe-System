@@ -4,6 +4,7 @@
 # 使用方法: ./deploy_from_tar.sh
 
 set -e
+: "${STORAGE_AI_ENDPOINT:?请配置与后端相同的模型取图地址}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../scripts/deployment.sh"
@@ -48,6 +49,7 @@ echo "🚀 正在启动容器..."
 docker run -d \
     --name "$CONTAINER_NAME" \
     -p "$PORT:8001" \
+    -e "STORAGE_AI_ENDPOINT=$STORAGE_AI_ENDPOINT" -e "IMAGE_FILE_BUCKET=${IMAGE_FILE_BUCKET:-medical-image-files}" \
     --restart unless-stopped \
     "$IMAGE_NAME"
 

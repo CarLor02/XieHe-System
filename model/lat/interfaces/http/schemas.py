@@ -26,7 +26,6 @@ class AnnotationsResponse(BaseModel):
     raw_keypoints: Optional[dict[str, Any]] = None
 
 
-class ObjectImageRequest(BaseModel):
-    bucket: str
-    object_key: str
+class MeasurementRequest(BaseModel):
+    image_url: str
     image_id: Optional[str] = None

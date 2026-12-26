@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.shared.logging import LogLevel, logger
 from app.shared.mq.kafka import KafkaConsumer, KafkaSubscriber
 from app.shared.mq.subscriber import ReceivedMessage, SubscriberDecision
+from app.shared.storage import storage_clients
 
 
 class AiTaskMessageHandler:
@@ -58,6 +59,11 @@ async def _run_subscriber(index: int, stop_event: asyncio.Event) -> None:
 
 
 async def run_worker() -> None:
+    async with storage_clients.open(images=False, ai=True):
+        await _run_worker()
+
+
+async def _run_worker() -> None:
     concurrency = max(1, settings.AI_WORKER_CONCURRENCY)
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()

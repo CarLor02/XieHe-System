@@ -16,6 +16,7 @@ if [ -f "$SCRIPT_DIR/.env.build" ]; then
 fi
 
 : "${IMAGE_NAME:?IMAGE_NAME is required}"
+: "${STORAGE_AI_ENDPOINT:?请配置后端签名使用的模型取图地址}"
 
 # 配置
 CONTAINER_NAME="${CONTAINER_NAME:-spine-scoliosis-api}"
@@ -85,25 +86,10 @@ RUN_ARGS=(
     --restart unless-stopped
 )
 
-if [ -n "${STORAGE_SERVICE_URL:-}" ]; then
-    RUN_ARGS+=(-e "STORAGE_SERVICE_URL=${STORAGE_SERVICE_URL}")
-fi
-
-if [ -n "${STORAGE_SERVICE_TOKEN:-}" ]; then
-    RUN_ARGS+=(-e "STORAGE_SERVICE_TOKEN=${STORAGE_SERVICE_TOKEN}")
-fi
-
-if [ -n "${STORAGE_SERVICE_TIMEOUT:-}" ]; then
-    RUN_ARGS+=(-e "STORAGE_SERVICE_TIMEOUT=${STORAGE_SERVICE_TIMEOUT}")
-fi
-
-if [ -n "${NO_PROXY:-}" ]; then
-    RUN_ARGS+=(-e "NO_PROXY=${NO_PROXY}")
-fi
-
-if [ -n "${no_proxy:-}" ]; then
-    RUN_ARGS+=(-e "no_proxy=${no_proxy}")
-fi
+RUN_ARGS+=(
+    -e "STORAGE_AI_ENDPOINT=$STORAGE_AI_ENDPOINT"
+    -e "IMAGE_FILE_BUCKET=${IMAGE_FILE_BUCKET:-medical-image-files}"
+)
 
 docker run "${RUN_ARGS[@]}" "$IMAGE_NAME"
 
