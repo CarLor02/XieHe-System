@@ -23,6 +23,7 @@ COMPOSE_FILES=(
   "infrastructure/docker/compose/kafka.yml"
   "infrastructure/docker/compose/backend.yml"
   "infrastructure/docker/compose/frontend.yml"
+  "infrastructure/docker/compose/ai.yml"
 )
 
 if [[ "$USE_SECURITY" == "1" ]]; then

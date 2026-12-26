@@ -110,7 +110,7 @@ backup_current_deployment() {
     
     if [ -d "$PROJECT_DIR/.git" ]; then
         print_step "创建备份目录: $BACKUP_DIR"
-        mkdir -p -m 0700 "$BACKUP_DIR"
+        (umask 077 && mkdir -p "$BACKUP_DIR")
         
         # 备份环境文件
         mkdir -p "$BACKUP_DIR/dotenv"
@@ -247,15 +247,11 @@ start_services() {
     cd "$PROJECT_DIR"
     
     print_step "启动Docker Compose服务..."
-    compose up -d || {
+    compose up -d --wait --wait-timeout 240 || {
         print_error "服务启动失败"
         exit 1
     }
     print_success "服务已启动"
-    
-    # 等待服务启动
-    print_step "等待服务初始化（30秒）..."
-    sleep 5
 }
 
 # ==================== 健康检查 ====================

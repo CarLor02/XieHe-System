@@ -34,7 +34,8 @@ fi
 
 # 2. 停止Docker服务
 echo "🐳 停止Docker服务..."
-docker compose stop 2>/dev/null || echo "   Docker服务已停止或未运行"
+COMPOSE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/compose.sh"
+"$COMPOSE" stop || exit 1
 
 # 3. 清理端口占用（可选）
 echo "🧹 检查端口占用..."
@@ -51,9 +52,9 @@ echo ""
 echo "📊 服务状态检查:"
 
 # 检查Docker容器
-if docker compose ps --format "table {{.Name}}\t{{.Status}}" 2>/dev/null | grep -q "Up"; then
+if "$COMPOSE" ps --format "table {{.Name}}\t{{.Status}}" 2>/dev/null | grep -q "Up"; then
     echo "⚠️  仍有Docker容器在运行:"
-    docker compose ps --format "table {{.Name}}\t{{.Status}}"
+    "$COMPOSE" ps --format "table {{.Name}}\t{{.Status}}"
 else
     echo "✅ 所有Docker容器已停止"
 fi
@@ -75,5 +76,4 @@ echo "🎉 XieHe医疗影像诊断系统已停止！"
 echo ""
 echo "💡 提示:"
 echo "   - 数据已安全保存在Docker volumes中"
-echo "   - 重新启动: ./scripts/start_hybrid.sh"
-echo "   - 完全清理: docker compose down -v (⚠️ 会删除数据)"
+echo "   - 重新启动: ./scripts/compose.sh up -d --wait"

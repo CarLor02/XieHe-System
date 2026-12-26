@@ -2,16 +2,14 @@
 ################################################################################
 # XieHe Medical System - 单机局域网部署脚本 (deploy_pc.sh)
 #
-# 适用场景: 局域网内单台服务器，仅安装了 miniconda + docker + CUDA 驱动
-# 所有服务均通过 Docker 运行，零额外依赖
+# 单机默认运行 AP 和 LAT。独立部署或无权重开发时，在 dotenv/.env.runtime 中设 COMPOSE_PROFILES=。
+# 主系统通过 scripts/compose.sh 统一管理服务
 #
 # 用法:
 #   chmod +x deploy_pc.sh
 #   ./deploy_pc.sh [OPTIONS]
 #
 # 选项:
-#   --with-ai          同时部署 AI 推理服务（ap + lat）
-#   --gpu              AI 服务使用 NVIDIA GPU（需 nvidia-container-toolkit）
 #   --ip <IP>          手动指定局域网 IP（默认自动检测）
 #   --update-ip        仅更新 IP（不重新部署），IP 变化时使用
 #   --branch <branch>  Git 分支（默认 main）
@@ -22,25 +20,9 @@
 #   -h, --help         显示帮助
 #
 # 示例:
-#   ./deploy_pc.sh                        # 基础部署（无 AI）
-#   ./deploy_pc.sh --with-ai              # 含 AI 推理（CPU 模式）
-#   ./deploy_pc.sh --with-ai --gpu        # 含 AI 推理（GPU 模式）
-#   ./deploy_pc.sh --with-ai --ip 192.168.1.100
-#   ./deploy_pc.sh --update-ip            # 服务器 IP 变更后只更新配置
-#常见命令
-#git fetch origin && git reset --hard origin/main 拉取
-#./deploy_pc.sh --skip-pull --reset-env 重建参数，修改后不会覆盖数据库愿密码
-#./model/ap/start_host.sh --stop
-#./model/ap/start_host.sh --stop
-# 停止所有 uvicorn 进程（小心，会停掉所有 uvicorn） pkill -f "uvicorn app:app"
-# 启动所有 AI 服务（ap + lat）./manage_ai.sh start
-# 停止所有 AI 服务 ./manage_ai.sh stop
-# 重启所有 AI 服务 ./manage_ai.sh restart
-# 查看所有服务状态 ./manage_ai.sh status
-# 实时查看所有服务日志（同时显示两个日志） ./manage_ai.sh logs
-# 查看帮助 ./manage_ai.sh help
-#修改IP
-# 服务器 IP 变更后，运行：./deploy_pc.sh --update-ip
+#   ./deploy_pc.sh --skip-pull             # 使用当前代码部署，先准备模型权重
+#   COMPOSE_PROFILES= ./deploy_pc.sh --skip-pull  # 首次生成不含本地模型的配置
+#   ./deploy_pc.sh --update-ip             # 服务器 IP 变更后只更新配置
 ################################################################################
 
 set -euo pipefail
@@ -60,8 +42,6 @@ BLUE='\033[0;34m'; PURPLE='\033[0;35m'; CYAN='\033[0;36m'; NC='\033[0m'
 # ==================== 默认参数 ====================
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 GIT_BRANCH="main"
-WITH_AI=0
-USE_GPU=0
 MANUAL_IP=""
 SKIP_PULL=0
 REBUILD=0
@@ -72,8 +52,6 @@ UPDATE_IP=0
 # ==================== 解析参数 ====================
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --with-ai)   WITH_AI=1; shift ;;
-        --gpu)       USE_GPU=1; shift ;;
         --ip)        MANUAL_IP="$2"; shift 2 ;;
         --update-ip) UPDATE_IP=1; shift ;;
         --branch)    GIT_BRANCH="$2"; shift 2 ;;
@@ -82,7 +60,7 @@ while [[ $# -gt 0 ]]; do
         --reset-env) RESET_ENV=1; shift ;;
         -y|--yes)    AUTO_YES=1; shift ;;
         -h|--help)
-            sed -n '/#/p' "$0" | head -38
+            sed -n '3,/^#####/p' "$0"
             exit 0 ;;
         *) echo -e "${RED}未知参数: $1${NC}"; exit 1 ;;
     esac
@@ -131,11 +109,6 @@ check_environment() {
     print_success "Docker Compose: $(docker compose version --short)"
     command -v git &>/dev/null || { print_error "Git 未安装"; exit 1; }
     print_success "Git: $(git --version)"
-    if [ "$USE_GPU" = "1" ]; then
-        docker run --rm --gpus all nvidia/cuda:12.0-base-ubuntu22.04 nvidia-smi &>/dev/null \
-            || { print_error "GPU 模式需要 nvidia-container-toolkit，且当前 Docker 无法访问 GPU"; exit 1; }
-        print_success "NVIDIA GPU 可用"
-    fi
     print_info "局域网 IP: ${CYAN}${LAN_IP}${NC}"
     print_info "可用磁盘: $(df -h "$PROJECT_DIR" | awk 'NR==2{print $4}')"
 }
@@ -166,6 +139,7 @@ generate_dotenv_files() {
     print_header "生成配置文件"
     DOTENV_DIR="$PROJECT_DIR/dotenv"
     mkdir -p "$DOTENV_DIR"
+    umask 077
 
     write_if_missing() {
         local file="$DOTENV_DIR/$1"
@@ -193,8 +167,8 @@ generate_dotenv_files() {
     if [ -n "$FIXED_MYSQL_PASSWORD" ]; then
         DB_PASSWORD="$FIXED_MYSQL_PASSWORD"
         MYSQL_ROOT_PASSWORD="$FIXED_MYSQL_PASSWORD"
-        print_info "使用固定 MySQL 密码: ${FIXED_MYSQL_PASSWORD:0:8}***"
-    elif docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^medical_mysql$"; then
+        print_info "使用预设 MySQL 凭据"
+    elif grep -Fxq medical_mysql < <(docker ps --format '{{.Names}}'); then
         OLD_DB_PASSWORD=$(docker exec medical_mysql printenv MYSQL_ROOT_PASSWORD 2>/dev/null || echo "")
         if [ -n "$OLD_DB_PASSWORD" ]; then
             DB_PASSWORD="$OLD_DB_PASSWORD"
@@ -215,8 +189,8 @@ generate_dotenv_files() {
     if [ -n "$FIXED_MINIO_PASSWORD" ]; then
         MINIO_USER="minioadmin"
         MINIO_PASSWORD="$FIXED_MINIO_PASSWORD"
-        print_info "使用固定 MinIO 密码: ${FIXED_MINIO_PASSWORD:0:8}***"
-    elif docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^medical_minio$"; then
+        print_info "使用预设 MinIO 凭据"
+    elif grep -Fxq medical_minio < <(docker ps --format '{{.Names}}'); then
         OLD_MINIO_USER=$(docker exec medical_minio printenv MINIO_ROOT_USER 2>/dev/null || echo "")
         OLD_MINIO_PASSWORD=$(docker exec medical_minio printenv MINIO_ROOT_PASSWORD 2>/dev/null || echo "")
         if [ -n "$OLD_MINIO_USER" ] && [ -n "$OLD_MINIO_PASSWORD" ]; then
@@ -236,12 +210,21 @@ generate_dotenv_files() {
 
     # 已有配置在非重置部署时沿用，新环境生成独立应用凭据。
     JWT_SECRET="$(generate_secret)"
-    local app_key="xiehe-$(generate_secret | head -c 12)"
-    local app_secret
+    local app_key app_secret
+    app_key="xiehe-$(generate_secret | head -c 12)"
     app_secret="$(generate_secret | head -c 40)"
+
+    # 已配置的外接模型沿用原地址。新环境默认用 Compose 服务名，显式空值关闭本地模型。
+    local profiles="${COMPOSE_PROFILES-ai}"
+    local ap_url="" lat_url=""
+    if [[ ",$profiles," == *,ai,* ]]; then
+        ap_url="http://ai-ap:8001/api/measurement"
+        lat_url="http://ai-lat:8002/api/measurement"
+    fi
 
     # --- .env.runtime ---
     write_if_missing ".env.runtime" <<EOF
+COMPOSE_PROFILES=$profiles
 ENVIRONMENT=production
 DEBUG=false
 DEBUG_SQL=false
@@ -333,7 +316,7 @@ EOF
 STORAGE_ACCESS_KEY=${app_key}
 STORAGE_SECRET_KEY=${app_secret}
 STORAGE_ENDPOINT=http://minio:9000
-STORAGE_AI_ENDPOINT=http://${LAN_IP}:3030
+STORAGE_AI_ENDPOINT=http://frontend:3000
 STORAGE_READ_TIMEOUT=30
 IMAGE_FILE_BUCKET=medical-image-files
 USER_AVATAR_BUCKET=medical-user-avatars
@@ -342,7 +325,7 @@ EOF
     ensure_env_value ".env.storage" "STORAGE_ACCESS_KEY" "$app_key"
     ensure_env_value ".env.storage" "STORAGE_SECRET_KEY" "$app_secret"
     ensure_env_value ".env.storage" "STORAGE_ENDPOINT" "http://minio:9000"
-    ensure_env_value ".env.storage" "STORAGE_AI_ENDPOINT" "http://${LAN_IP}:3030"
+    ensure_env_value ".env.storage" "STORAGE_AI_ENDPOINT" "http://frontend:3000"
     chmod 600 "$DOTENV_DIR/.env.storage"
 
     # --- .env.concurrency ---
@@ -354,14 +337,12 @@ BATCH_IMPORT_MAX_FILES=200
 EOF
 
     # --- .env.backend ---
-    # AI 服务运行在宿主机时，backend 容器通过宿主机 LAN IP 访问
-    # （host.docker.internal 在某些 Linux 环境不可用，用实际 IP 更可靠）
     write_if_missing ".env.backend" <<EOF
 JWT_SECRET_KEY=${JWT_SECRET}
 FORWARDED_ALLOW_IPS=*
 BACKEND_CORS_ORIGINS=http://${LAN_IP}:3030,http://localhost:3030
-AI_AP_MEASUREMENT_OBJECT_URL=http://${LAN_IP}:8001/api/measurement
-AI_LAT_MEASUREMENT_OBJECT_URL=http://${LAN_IP}:8002/api/measurement
+AI_AP_MEASUREMENT_OBJECT_URL=$ap_url
+AI_LAT_MEASUREMENT_OBJECT_URL=$lat_url
 EOF
 
     write_if_missing ".env.frontend" <<EOF
@@ -373,53 +354,11 @@ NEXT_PUBLIC_SYNC_SERVICE_URL=http://${LAN_IP}:9000
 EOF
 }
 
-# ==================== AI dotenv（仅在 --with-ai 时写入） ====================
-generate_ai_dotenv() {
-    DOTENV_DIR="$PROJECT_DIR/dotenv"
-    local file="$DOTENV_DIR/.env.ai"
-    if [ -f "$file" ] && [ "$RESET_ENV" = "0" ]; then
-        print_info "已存在，跳过: dotenv/.env.ai"; return
-    fi
-    cat > "$file" <<EOF
-AI_AP_PORT_BIND=0.0.0.0:8001:8001
-AI_LAT_PORT_BIND=0.0.0.0:8002:8002
-EOF
-    print_success "已生成: dotenv/.env.ai"
-}
-
 # ==================== compose 封装 ====================
 COMPOSE_WRAPPER="$PROJECT_DIR/scripts/compose.sh"
 
 main_compose() {
     XIEHE_COMPOSE_USE_EXAMPLES=0 "$COMPOSE_WRAPPER" "$@"
-}
-
-ai_compose() {
-    # 构建 AI compose 命令（env file + compose files）
-    local cmd=(docker compose)
-    cmd+=(--env-file "$PROJECT_DIR/dotenv/.env.runtime")
-    cmd+=(--env-file "$PROJECT_DIR/dotenv/.env.ai")
-    cmd+=(--env-file "$PROJECT_DIR/dotenv/.env.storage")
-    cmd+=(-f "$PROJECT_DIR/infrastructure/docker/compose/base.yml")
-    cmd+=(-f "$PROJECT_DIR/infrastructure/docker/compose/ai.yml")
-    if [ "$USE_GPU" = "1" ]; then
-        cmd+=(-f "$PROJECT_DIR/infrastructure/docker/compose/ai-gpu.yml")
-    fi
-    "${cmd[@]}" "$@"
-}
-
-# ==================== 停止旧服务 ====================
-stop_old_services() {
-    print_header "停止旧服务"
-    cd "$PROJECT_DIR"
-    print_step "停止主系统..."
-    main_compose down 2>/dev/null || true
-    if [ "$WITH_AI" = "1" ] && [ -f "$PROJECT_DIR/dotenv/.env.ai" ]; then
-        print_step "停止 AI 服务..."
-        ai_compose down 2>/dev/null || true
-    fi
-    docker image prune -f >/dev/null 2>&1 || true
-    print_success "旧服务已停止"
 }
 
 # ==================== 构建镜像 ====================
@@ -434,111 +373,21 @@ build_docker_images() {
     export DOCKER_BUILDKIT=1
     export COMPOSE_DOCKER_CLI_BUILD=1
 
-    print_step "构建主系统镜像（backend / frontend / minio）..."
-    DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 main_compose build "${build_args[@]}" --build-arg BUILDKIT_INLINE_CACHE=1 || { print_error "主系统镜像构建失败"; exit 1; }
-    print_success "主系统镜像构建完成"
-
-    if [ "$WITH_AI" = "1" ]; then
-        print_step "构建 AI 推理镜像（ap / lat）..."
-        ai_compose build "${build_args[@]}" || { print_error "AI 镜像构建失败"; exit 1; }
-        print_success "AI 镜像构建完成"
-    fi
+    print_step "构建已启用的 Compose 服务..."
+    main_compose build "${build_args[@]}" --build-arg BUILDKIT_INLINE_CACHE=1
 }
 
-# ==================== 启动服务 ====================
 start_services() {
-    print_header "启动服务"
-    cd "$PROJECT_DIR"
-
-    print_step "启动主系统..."
-    main_compose up -d || { print_error "主系统启动失败"; exit 1; }
-    print_success "主系统已启动"
-
-    if [ "$WITH_AI" = "1" ]; then
-        print_step "启动 AI 推理服务..."
-        ai_compose up -d || { print_error "AI 服务启动失败"; exit 1; }
-        print_success "AI 服务已启动"
+    print_header "启动服务并等待健康检查"
+    # 构建成功后只更新发生变化的容器，保留已有数据服务。
+    if ! main_compose up -d --wait --wait-timeout 240; then
+        main_compose ps -a
+        print_error "启动失败，请检查对应服务日志"
+        exit 1
     fi
-}
-
-# ==================== 健康检查 ====================
-health_check() {
-    print_header "健康检查"
-    cd "$PROJECT_DIR"
-
-    # 容器状态一览
-    print_step "容器状态："
-    main_compose ps 2>/dev/null || true
-    [ "$WITH_AI" = "1" ] && ai_compose ps 2>/dev/null || true
-    echo ""
-
-    wait_http() {
-        local name="$1" url="$2" max_attempts="${3:-30}"
-        print_step "等待 ${name}..."
-        for i in $(seq 1 "$max_attempts"); do
-            if curl --noproxy '*' -sf "$url" >/dev/null 2>&1; then
-                print_success "${name} 正常"
-                return 0
-            fi
-            sleep 3
-        done
-        print_warning "${name} 未在规定时间内响应，请稍后手动检查"
-    }
-
-    wait_http "后端 API"  "http://localhost:8080/health"  20
-    wait_http "前端应用"  "http://localhost:3030"         20
-    wait_http "MinIO"    "http://localhost:9000/minio/health/live" 10
-
-    if [ "$WITH_AI" = "1" ]; then
-        wait_http "AI 正面服务 (ap)" "http://localhost:8001/health" 30
-        wait_http "AI 侧面服务 (lat)"    "http://localhost:8002/health" 30
-    fi
-}
-
-# ==================== 初始化数据库用户 ====================
-initialize_database() {
-    print_header "初始化数据库用户"
-
-    # 检查 admin 用户是否已存在（通过 backend 容器执行，避免直接暴露 MySQL 端口）
-    print_step "检查 admin 用户是否已存在..."
-    local admin_count
-    admin_count=$(docker exec medical_backend python3 -c "
-import os, sys
-try:
-    import pymysql
-    conn = pymysql.connect(
-        host=os.getenv('DB_HOST', 'mysql'),
-        port=int(os.getenv('DB_PORT', '3306')),
-        user=os.getenv('DB_USER', 'root'),
-        password=os.getenv('DB_PASSWORD', ''),
-        database=os.getenv('DB_NAME', 'medical_imaging_system'),
-        charset='utf8mb4'
-    )
-    with conn.cursor() as cur:
-        cur.execute(\"SELECT COUNT(*) FROM users WHERE username='admin'\")
-        print(cur.fetchone()[0])
-    conn.close()
-except Exception as e:
-    print('0', file=sys.stderr)
-    print('0')
-" 2>/dev/null || echo "0")
-
-    if [ "${admin_count:-0}" -gt 0 ] 2>/dev/null; then
-        print_info "admin 用户已存在，跳过初始化"
-        return 0
-    fi
-
-    print_step "运行数据库初始化脚本..."
-    if docker exec medical_backend python3 /app/scripts/init_user_tables.py; then
-        print_success "数据库初始化完成"
-        echo ""
-        echo -e "${CYAN}默认账号：${NC}"
-        echo -e "  ${GREEN}管理员：${NC} admin / admin123"
-        echo -e "  ${GREEN}医生：  ${NC} doctor01 / doctor123"
-    else
-        print_warning "初始化脚本报错，可能已有数据（通常无需处理）"
-        print_warning "手动运行: docker exec medical_backend python3 /app/scripts/init_user_tables.py"
-    fi
+    # 仅后端重建时容器地址可能变化，Nginx 需重新解析上游服务名。
+    main_compose exec -T frontend nginx -s reload
+    main_compose ps -a
 }
 
 # ==================== 更新局域网 IP ====================
@@ -581,11 +430,7 @@ update_ip_config() {
     main_compose build frontend || { print_error "前端重建失败"; exit 1; }
 
     print_step "重启后端、AI Worker 和前端..."
-    main_compose up -d --force-recreate backend ai-worker frontend || { print_error "服务重启失败"; exit 1; }
-    if [ -f "$DOTENV_DIR/.env.ai" ] && [ -n "$(ai_compose ps -q ai-ap ai-lat)" ]; then
-        ai_compose up -d
-    fi
-
+    main_compose up -d --wait --wait-timeout 240 --force-recreate backend ai-worker frontend || { print_error "服务重启失败"; exit 1; }
     print_success "IP 更新完成！"
     echo ""
     echo -e "  ${GREEN}前端：${NC} http://${LAN_IP}:3030"
@@ -602,42 +447,22 @@ print_summary() {
     echo -e "  ${GREEN}后端 API：${NC}    http://${LAN_IP}:8080"
     echo -e "  ${GREEN}API 文档：${NC}    http://${LAN_IP}:8080/docs"
     echo -e "  ${GREEN}MinIO 控制台：${NC} http://localhost:9001   (仅本机访问)"
-    if [ "$WITH_AI" = "1" ]; then
-        echo -e "  ${GREEN}AI 正面服务：${NC}  http://${LAN_IP}:8001"
-        echo -e "  ${GREEN}AI 侧面服务：${NC}  http://${LAN_IP}:8002"
-        [ "$USE_GPU" = "1" ] && echo -e "  ${YELLOW}GPU 加速：${NC}     已启用"
-    fi
     echo ""
     echo -e "${CYAN}常用命令：${NC}"
     echo -e "  ${YELLOW}查看日志：${NC}   ./scripts/compose.sh logs -f"
     echo -e "  ${YELLOW}停止服务：${NC}   ./scripts/compose.sh down"
     echo -e "  ${YELLOW}重启服务：${NC}   ./scripts/compose.sh restart"
     echo -e "  ${YELLOW}查看状态：${NC}   ./scripts/compose.sh ps"
-    if [ "$WITH_AI" = "1" ]; then
-        echo -e "  ${YELLOW}AI 日志：${NC}    docker logs -f medical_ai_ap"
-        echo -e "             docker logs -f medical_ai_lat"
-    fi
     echo ""
     echo -e "${CYAN}配置文件位于：${NC} ${PROJECT_DIR}/dotenv/"
     echo -e "${YELLOW}提示：首次生成的密码保存在 dotenv/ 目录，请妥善保管。${NC}"
     echo ""
-    # 如没有 Docker AI，显示手动启动 AI 的命令
-    if [ "$WITH_AI" != "1" ]; then
-        echo -e "${CYAN}手动启动 AI 服务（如有模型权重）：${NC}"
-        echo -e "  ${YELLOW}cd ${PROJECT_DIR}${NC}"
-        echo -e "  ${YELLOW}export $(grep '^STORAGE_AI_ENDPOINT=' "$PROJECT_DIR/dotenv/.env.storage")${NC}"
-        echo -e "  ${YELLOW}./model/ap/start_host.sh${NC}"
-        echo -e "  ${YELLOW}./model/lat/start_host.sh${NC}"
-        echo ""
-        echo -e "${CYAN}IP 变更后更新配置：${NC}"
-        echo -e "  ${YELLOW}./deploy_pc.sh --update-ip${NC}"
-        echo ""
-    fi
+    echo -e "  ${YELLOW}更新局域网 IP：${NC} ./deploy_pc.sh --update-ip"
 }
 
 # ==================== 主流程 ====================
 main() {
-    clear
+    if [[ -t 1 ]]; then clear; fi
     echo -e "${CYAN}"
     echo "╔══════════════════════════════════════════════════════════╗"
     echo "║     XieHe Medical System - 单机局域网部署 (PC模式)        ║"
@@ -654,7 +479,6 @@ main() {
     fi
 
     echo -e "  局域网 IP:  ${CYAN}${LAN_IP}${NC}"
-    echo -e "  AI 服务:    $([ "$WITH_AI" = "1" ] && echo "${GREEN}启用$([ "$USE_GPU" = "1" ] && echo " (GPU)")${NC}" || echo "${YELLOW}跳过${NC}")"
     echo -e "  Git 分支:   ${GIT_BRANCH}"
     echo -e "  强制重建:   $([ "$REBUILD" = "1" ] && echo "${YELLOW}是${NC}" || echo "否")"
     echo ""
@@ -664,17 +488,13 @@ main() {
     check_environment
     [ "$SKIP_PULL" = "0" ] && pull_latest_code
     generate_dotenv_files
-    [ "$WITH_AI" = "1" ] && generate_ai_dotenv
     # 首次编译 MinIO 需要下载 Go 模块，构建失败时保留正在运行的服务。
     build_docker_images
-    stop_old_services
     start_services
-    health_check
-    initialize_database
     print_summary
 
     echo ""
-    if confirm "是否查看实时日志？"; then
+    if [[ "$AUTO_YES" != "1" ]] && confirm "是否查看实时日志？"; then
         main_compose logs --tail=50 -f
     fi
 }

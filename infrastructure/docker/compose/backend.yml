@@ -6,6 +6,12 @@ x-object-storage: &object-storage
   MINIO_REGION: ${MINIO_REGION:-us-east-1}
   IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
 
+# 单张测量与批量任务必须共用模型地址和签名入口。
+x-ai-client: &ai-client
+  STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
+  AI_AP_MEASUREMENT_OBJECT_URL: ${AI_AP_MEASUREMENT_OBJECT_URL:-}
+  AI_LAT_MEASUREMENT_OBJECT_URL: ${AI_LAT_MEASUREMENT_OBJECT_URL:-}
+
 x-app-runtime: &app-runtime
   PYTHONPATH: ${PYTHONPATH}
   ENVIRONMENT: ${ENVIRONMENT}
@@ -47,7 +53,7 @@ services:
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     environment:
-      <<: [*app-runtime, *object-storage]
+      <<: [*app-runtime, *object-storage, *ai-client]
       DATABASE_URL: ${DATABASE_URL}
       REDIS_STATE_URL: ${REDIS_STATE_URL}
       REDIS_TIMEOUT: ${REDIS_TIMEOUT:-5}
@@ -60,9 +66,6 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-${CORS_ORIGINS:-*}}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS}
-      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
-      AI_AP_MEASUREMENT_OBJECT_URL: ${AI_AP_MEASUREMENT_OBJECT_URL:-}
-      AI_LAT_MEASUREMENT_OBJECT_URL: ${AI_LAT_MEASUREMENT_OBJECT_URL:-}
       AI_OBJECT_CONCURRENCY_LIMIT: ${AI_OBJECT_CONCURRENCY_LIMIT:-50}
       BATCH_IMPORT_MAX_FILES: ${BATCH_IMPORT_MAX_FILES:-200}
       IMAGE_UPLOAD_COMPLETION_LEASE_SECONDS: ${IMAGE_UPLOAD_COMPLETION_LEASE_SECONDS:-60}
@@ -76,8 +79,8 @@ services:
       STORAGE_PRESIGN_EXPIRES_SECONDS: ${STORAGE_PRESIGN_EXPIRES_SECONDS:-900}
       STORAGE_MULTIPART_PART_SIZE: ${STORAGE_MULTIPART_PART_SIZE:-8388608}
       USER_AVATAR_BUCKET: ${USER_AVATAR_BUCKET:-medical-user-avatars}
-      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend,medical_frontend
-      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend,medical_frontend
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},ai-ap,ai-lat,mysql,redis,minio,kafka,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend,medical_frontend
+      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},ai-ap,ai-lat,mysql,redis,minio,kafka,backend,frontend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend,medical_frontend
     ports:
       - '${BACKEND_PORT_BIND}'
     volumes:
@@ -108,7 +111,7 @@ services:
     healthcheck:
       disable: true
     environment:
-      <<: [*app-runtime, *object-storage]
+      <<: [*app-runtime, *object-storage, *ai-client]
       DATABASE_URL: ${DATABASE_URL}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
@@ -116,20 +119,26 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
       REDIS_STATE_URL: ${REDIS_STATE_URL}
-      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
-      AI_AP_MEASUREMENT_OBJECT_URL: ${AI_AP_MEASUREMENT_OBJECT_URL:-}
-      AI_LAT_MEASUREMENT_OBJECT_URL: ${AI_LAT_MEASUREMENT_OBJECT_URL:-}
       AI_MODEL_TIMEOUT: ${AI_MODEL_TIMEOUT:-30}
       AI_MODEL_MAX_RETRIES: ${AI_MODEL_MAX_RETRIES:-3}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       AI_TASK_KAFKA_TOPIC: ${AI_TASK_KAFKA_TOPIC:-medical.image-ai.predict.v1}
       AI_TASK_KAFKA_GROUP_ID: ${AI_TASK_KAFKA_GROUP_ID:-medical-image-ai-worker-v1}
       AI_WORKER_CONCURRENCY: ${AI_WORKER_CONCURRENCY:-2}
-      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend
-      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},mysql,redis,minio,kafka,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,::1},ai-ap,ai-lat,mysql,redis,minio,kafka,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend
+      no_proxy: ${no_proxy:-localhost,127.0.0.1,::1},ai-ap,ai-lat,mysql,redis,minio,kafka,backend,medical_mysql,medical_redis,medical_minio,medical_kafka,medical_backend
     depends_on:
       backend:
         condition: service_healthy
+      frontend:
+        condition: service_healthy
+      # 外接模型时两个服务不在活动配置中，仍需启动批量任务消费者。
+      ai-ap:
+        condition: service_healthy
+        required: false
+      ai-lat:
+        condition: service_healthy
+        required: false
       kafka:
         condition: service_healthy
       kafka-init:

@@ -1,65 +1,44 @@
-# AI inference services (optional, included by deploy_pc.sh --with-ai)
-# ap = 正面/front-view analysis  (port 8001)
-# lat    = 侧面/lateral-view analysis (port 8002)
-# 模型权重和宿主机启动方式见 model/README.md
+x-model-build: &model-build
+  context: ../../../model
+  extra_hosts:
+    - 'host.docker.internal:host-gateway'
+  args:
+    HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
+    HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
+    NO_PROXY: ${BUILD_NO_PROXY:-localhost,127.0.0.1,::1,localaddress,.localdomain}
+    http_proxy: ${BUILD_HTTP_PROXY:-}
+    https_proxy: ${BUILD_HTTPS_PROXY:-}
+    no_proxy: ${BUILD_NO_PROXY:-localhost,127.0.0.1,::1,localaddress,.localdomain}
+
+# 共用镜像内的健康检查。模型仅在内部网络提供推理，不接收存储密钥。
+x-model: &model
+  profiles: [ai]
+  restart: unless-stopped
+  pull_policy: never
+  networks: [medical_network]
+  environment:
+    STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
+    IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
+  logging:
+    driver: local
+    options:
+      max-size: "20m"
+      max-file: "5"
+      compress: "true"
 
 services:
   ai-ap:
+    <<: *model
     build:
-      context: ../../../model
+      <<: *model-build
       dockerfile: ap/Dockerfile
-      extra_hosts:
-        - 'host.docker.internal:host-gateway'
-      args:
-        HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
-        HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
-        NO_PROXY: ${BUILD_NO_PROXY:-localhost,127.0.0.1,::1,localaddress,.localdomain}
-        http_proxy: ${BUILD_HTTP_PROXY:-}
-        https_proxy: ${BUILD_HTTPS_PROXY:-}
-        no_proxy: ${BUILD_NO_PROXY:-localhost,127.0.0.1,::1,localaddress,.localdomain}
-    image: xiehe-ai-ap
+    image: xiehe-ai-ap:local
     container_name: medical_ai_ap
-    restart: unless-stopped
-    environment:
-      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
-      IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
-    ports:
-      - '${AI_AP_PORT_BIND:-0.0.0.0:8001:8001}'
-    networks:
-      - medical_network
-    healthcheck:
-      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3).close()"]
-      interval: 60s
-      timeout: 15s
-      start_period: 60s
-      retries: 3
 
   ai-lat:
+    <<: *model
     build:
-      context: ../../../model
+      <<: *model-build
       dockerfile: lat/Dockerfile
-      extra_hosts:
-        - 'host.docker.internal:host-gateway'
-      args:
-        HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
-        HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
-        NO_PROXY: ${BUILD_NO_PROXY:-localhost,127.0.0.1,::1,localaddress,.localdomain}
-        http_proxy: ${BUILD_HTTP_PROXY:-}
-        https_proxy: ${BUILD_HTTPS_PROXY:-}
-        no_proxy: ${BUILD_NO_PROXY:-localhost,127.0.0.1,::1,localaddress,.localdomain}
-    image: xiehe-ai-lat
+    image: xiehe-ai-lat:local
     container_name: medical_ai_lat
-    restart: unless-stopped
-    environment:
-      STORAGE_AI_ENDPOINT: ${STORAGE_AI_ENDPOINT:-http://frontend:3000}
-      IMAGE_FILE_BUCKET: ${IMAGE_FILE_BUCKET:-medical-image-files}
-    ports:
-      - '${AI_LAT_PORT_BIND:-0.0.0.0:8002:8002}'
-    networks:
-      - medical_network
-    healthcheck:
-      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3).close()"]
-      interval: 60s
-      timeout: 15s
-      start_period: 60s
-      retries: 3
