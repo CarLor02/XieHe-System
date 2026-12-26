@@ -61,10 +61,11 @@ async def cleanup_soft_deleted_objects() -> None:
             candidate = failure.candidate
             logger.emit_event(
                 LogLevel.WARNING,
-                message=(
-                    "物理删除对象失败，将下次重试: "
-                    f"{candidate.bucket}/{candidate.object_key}: {failure.message}"
-                ),
+                message="物理删除对象失败，将下次重试",
+                metadata={
+                    "owner_kind": candidate.owner_kind,
+                    "owner_id": candidate.owner_id,
+                },
             )
         if result.deleted_count:
             logger.emit_event(
@@ -72,7 +73,7 @@ async def cleanup_soft_deleted_objects() -> None:
                 message=f"对象存储清理完成: 已删除 {result.deleted_count} 个对象",
             )
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"对象存储清理任务失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="对象存储清理任务失败", error=exc)
     finally:
         db.close()
 
@@ -82,7 +83,9 @@ async def _try_acquire_object_cleanup_leader() -> bool:
     try:
         return await _object_cleanup_lock.acquire()
     except RedisStateUnavailable as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"获取对象清理 leader 锁失败: {exc}")
+        logger.emit_event(
+            LogLevel.ERROR, message="获取对象清理 leader 锁失败", error=exc
+        )
         return False
 
 
@@ -91,7 +94,9 @@ async def _release_object_cleanup_leader() -> None:
     try:
         await _object_cleanup_lock.release()
     except RedisStateUnavailable as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"释放对象清理 leader 锁失败: {exc}")
+        logger.emit_event(
+            LogLevel.ERROR, message="释放对象清理 leader 锁失败", error=exc
+        )
 
 
 async def _refresh_object_cleanup_leader() -> None:
@@ -114,7 +119,7 @@ async def _refresh_object_cleanup_leader() -> None:
             raise
         except Exception as exc:
             logger.emit_event(
-                LogLevel.ERROR, message=f"刷新对象清理 leader 锁失败: {exc}"
+                LogLevel.ERROR, message="刷新对象清理 leader 锁失败", error=exc
             )
 
 

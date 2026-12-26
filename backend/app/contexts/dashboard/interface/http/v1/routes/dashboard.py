@@ -32,7 +32,7 @@ def _execute(operation: Callable[[], Result], *, detail: str) -> Result:
     except HTTPException:
         raise
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"{detail}: {exc}")
+        logger.emit_event(LogLevel.ERROR, message=f"{detail}", error=exc)
         raise HTTPException(status_code=500, detail=detail) from exc
 
 

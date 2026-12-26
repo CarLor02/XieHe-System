@@ -42,11 +42,14 @@ async def run_with_persistence_retry(
             delay = policy.base_delay_seconds * (2 ** (attempt - 1))
             logger.emit_event(
                 LogLevel.WARNING,
-                message=(
-                    f"影像事务发生瞬时锁竞争，准备重试: operation={operation_name}, "
-                    f"attempt={attempt + 1}/{attempts}, delay={delay:.3f}s, "
-                    f"error={exc}"
-                ),
+                message="影像事务发生瞬时锁竞争，准备重试",
+                metadata={
+                    "operation": operation_name,
+                    "attempt": attempt + 1,
+                    "max_attempts": attempts,
+                    "delay_seconds": delay,
+                },
+                error=exc,
             )
             await sleep(delay)
 

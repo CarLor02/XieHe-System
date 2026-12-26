@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import traceback
 from enum import Enum
 from typing import Literal, TextIO
 
@@ -61,6 +62,7 @@ class Logger:
         message: str,
         metadata: dict[str, object] | None = None,
         trace_id: str | None = None,
+        error: BaseException | None = None,
     ) -> bool:
         """返回事件是否通过级别过滤，不承诺已持久化。"""
         if not isinstance(level, LogLevel):
@@ -80,6 +82,15 @@ class Logger:
         }
         if level is LogLevel.AUDIT:
             fields["event_kind"] = "audit"
+        if error is not None:
+            # 数据库异常可能携带 SQL 参数，SDK 不会清洗异常正文、源码和异常链。
+            # 只投影异常类型与栈帧位置，避免在容器日志里重现请求内容。
+            fields["error_type"] = type(error).__name__
+            if severity >= logging.ERROR:
+                fields["stack_trace"] = "\n".join(
+                    f"{frame.filename}:{frame.lineno} in {frame.name}"
+                    for frame in traceback.extract_tb(error.__traceback__, limit=-24)
+                )
         if metadata:
             fields["metadata"] = metadata
         self._logger.log(severity, message, extra=fields, stacklevel=2)

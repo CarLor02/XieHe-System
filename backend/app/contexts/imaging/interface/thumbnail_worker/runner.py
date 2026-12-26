@@ -81,7 +81,8 @@ async def _run_requeue_scanner(stop_event: asyncio.Event) -> None:
         except Exception as exc:  # noqa: BLE001 - next interval must keep recovering.
             logger.emit_event(
                 LogLevel.ERROR,
-                message=f"缩略图任务扫描失败: {exc}",
+                message="缩略图任务扫描失败",
+                error=exc,
             )
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=interval)

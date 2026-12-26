@@ -102,7 +102,9 @@ async def login(
         password=request.password,
         remember_me=request.remember_me,
     )
-    logger.emit_event(LogLevel.INFO, message=f"用户登录成功: {identity.username}")
+    logger.emit_event(
+        LogLevel.INFO, message="用户登录成功", metadata={"user_id": identity.id}
+    )
     return success_response(
         data={**asdict(tokens), "user": _identity_response(identity)},
         message="登录成功",
@@ -138,7 +140,9 @@ async def logout(
     del request
     if credentials:
         await service.logout(credentials.credentials)
-    logger.emit_event(LogLevel.INFO, message=f"用户登出成功: {principal['username']}")
+    logger.emit_event(
+        LogLevel.INFO, message="用户登出成功", metadata={"user_id": principal["id"]}
+    )
     return success_response(data=None, message="登出成功")
 
 
@@ -219,7 +223,7 @@ async def create_avatar_upload_session(
             mime_type=request.mime_type,
         )
     except StorageServiceError as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"创建头像上传会话失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="创建头像上传会话失败", error=exc)
         raise HTTPException(status_code=502, detail="对象存储服务不可用") from exc
     response = AvatarUploadSessionResponse(
         storage_bucket=session.storage_bucket,
@@ -251,7 +255,7 @@ async def complete_avatar_upload(
             parts=[part.model_dump() for part in request.parts],
         )
     except StorageServiceError as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"完成头像上传失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="完成头像上传失败", error=exc)
         raise HTTPException(status_code=502, detail="对象存储服务不可用") from exc
     return success_response(
         data=_profile_response(profile, principal), message="头像上传成功"

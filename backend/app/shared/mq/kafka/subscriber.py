@@ -45,10 +45,13 @@ class KafkaSubscriber:
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                 logger.emit_event(
                     LogLevel.ERROR,
-                    message=(
-                        "丢弃无法解析的 Kafka 消息 "
-                        f"{record.topic}[{record.partition}]@{record.offset}: {exc}"
-                    ),
+                    message="丢弃无法解析的 Kafka 消息",
+                    metadata={
+                        "topic": record.topic,
+                        "partition": record.partition,
+                        "offset": record.offset,
+                    },
+                    error=exc,
                 )
                 await self._consumer.commit(record)
                 continue
@@ -68,10 +71,13 @@ class KafkaSubscriber:
             except Exception as exc:  # noqa: BLE001 - infrastructure must retain the offset.
                 logger.emit_event(
                     LogLevel.ERROR,
-                    message=(
-                        "Kafka 消息处理器异常 "
-                        f"{record.topic}[{record.partition}]@{record.offset}: {exc}"
-                    ),
+                    message="Kafka 消息处理器异常",
+                    metadata={
+                        "topic": record.topic,
+                        "partition": record.partition,
+                        "offset": record.offset,
+                    },
+                    error=exc,
                 )
                 decision = SubscriberDecision.RETRY
 

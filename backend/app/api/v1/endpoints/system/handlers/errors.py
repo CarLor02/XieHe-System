@@ -92,10 +92,12 @@ async def report_error(
         # 记录到日志
         logger.emit_event(
             LogLevel.ERROR,
-            message=f"Frontend Error Report - ID: {error_report.errorId}, "
-            f"Type: {error_report.type}, Severity: {error_report.severity}, "
-            f"Message: {error_report.message}, URL: {error_report.url}, "
-            f"User: {error_report.userId}, IP: {client_ip}",
+            message="收到前端错误报告",
+            metadata={
+                "error_id": error_report.errorId,
+                "type": error_report.type,
+                "severity": error_report.severity,
+            },
         )
 
         # 后台处理错误
@@ -106,7 +108,7 @@ async def report_error(
         )
 
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"处理错误报告失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="处理错误报告失败", error=e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="处理错误报告失败"
         )
@@ -192,7 +194,7 @@ async def get_error_stats(
     except HTTPException:
         raise
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"获取错误统计失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="获取错误统计失败", error=e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="获取错误统计失败"
         )
@@ -225,7 +227,8 @@ async def clear_error_logs(
         # 记录操作
         logger.emit_event(
             LogLevel.INFO,
-            message=f"用户 {current_user.get('username', '未知用户')} 清空了错误日志",
+            message="清空错误日志",
+            metadata={"actor_id": current_user.get("id")},
         )
 
         # 清空错误存储
@@ -240,7 +243,7 @@ async def clear_error_logs(
     except HTTPException:
         raise
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"清空错误日志失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="清空错误日志失败", error=e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="清空错误日志失败"
         )
@@ -272,16 +275,15 @@ async def process_error_report(error_record: StoredError) -> None:
         await detect_error_patterns(error_record)
 
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"后台处理错误报告失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="后台处理错误报告失败", error=e)
 
 
 async def handle_critical_error(error_record: StoredError) -> None:
     """处理严重错误"""
     logger.emit_event(
         LogLevel.ERROR,
-        message=f"严重错误检测 - ID: {error_record.get('id')}, "
-        f"消息: {error_record.get('message')}, "
-        f"用户: {error_record.get('userId')}",
+        message="检测到严重错误",
+        metadata={"error_id": error_record.get("id")},
     )
 
     # 这里可以添加告警通知逻辑
@@ -291,7 +293,9 @@ async def handle_critical_error(error_record: StoredError) -> None:
 async def handle_network_error(error_record: StoredError) -> None:
     """处理网络错误"""
     logger.emit_event(
-        LogLevel.WARNING, message=f"网络错误检测 - {error_record.get('message')}"
+        LogLevel.WARNING,
+        message="检测到网络错误",
+        metadata={"error_id": error_record.get("id")},
     )
 
     # 这里可以添加网络监控逻辑
@@ -300,7 +304,9 @@ async def handle_network_error(error_record: StoredError) -> None:
 async def handle_auth_error(error_record: StoredError) -> None:
     """处理认证错误"""
     logger.emit_event(
-        LogLevel.WARNING, message=f"认证错误检测 - 用户: {error_record.get('userId')}"
+        LogLevel.WARNING,
+        message="检测到认证错误",
+        metadata={"error_id": error_record.get("id")},
     )
 
     # 这里可以添加安全监控逻辑

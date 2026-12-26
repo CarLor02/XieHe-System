@@ -49,6 +49,7 @@ from app.core.system.exceptions import (
     CustomHTTPException,
     ValidationException,
     custom_http_exception_handler,
+    general_exception_handler,
     http_exception_handler,
     redis_state_unavailable_handler,
     validation_exception_handler,
@@ -74,14 +75,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         db_manager.connect()
         logger.emit_event(LogLevel.INFO, message="✅ 数据库连接初始化成功")
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"❌ 数据库连接初始化失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="❌ 数据库连接初始化失败", error=e)
 
     try:
         await state_redis.start()
         logger.emit_event(LogLevel.INFO, message="✅ Redis状态存储连接成功")
     except Exception as e:
         # Security-state operations fail closed until the state instance recovers.
-        logger.emit_event(LogLevel.ERROR, message=f"❌ Redis状态存储连接失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="❌ Redis状态存储连接失败", error=e)
 
     try:
         await query_cache.start()
@@ -89,7 +90,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         # Query services remain available and fall back to MySQL.
         logger.emit_event(
-            LogLevel.WARNING, message=f"Redis查询缓存不可用，将回退数据库: {e}"
+            LogLevel.WARNING, message="Redis查询缓存不可用，将回退数据库", error=e
         )
 
     # 启动内部客户端与对象清理任务。
@@ -100,7 +101,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await start_ai_measurement_client()
         asyncio.create_task(start_object_cleanup_scheduler())
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"❌ 内部服务启动失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="❌ 内部服务启动失败", error=e)
 
     try:
         await start_ai_task_publisher()
@@ -109,7 +110,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         # Upload completion remains durable in MySQL and can be re-enqueued.
         logger.emit_event(
-            LogLevel.ERROR, message=f"❌ 影像任务 Publisher 启动失败: {e}"
+            LogLevel.ERROR, message="❌ 影像任务 Publisher 启动失败", error=e
         )
 
     # 这里可以添加其他启动时的初始化工作
@@ -122,7 +123,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await stop_object_cleanup_scheduler()
         logger.emit_event(LogLevel.INFO, message="✅ 对象清理调度器停止成功")
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"❌ 对象清理调度器停止失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="❌ 对象清理调度器停止失败", error=e)
 
     # 清理数据库连接
     try:
@@ -132,21 +133,21 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await storage_service_client.stop()
         logger.emit_event(LogLevel.INFO, message="✅ 内部HTTP客户端已关闭")
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"❌ 内部HTTP客户端关闭失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="❌ 内部HTTP客户端关闭失败", error=e)
 
     # 清理数据库连接
     try:
         db_manager.disconnect()
         logger.emit_event(LogLevel.INFO, message="✅ 数据库连接清理完成")
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"❌ 数据库连接清理失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="❌ 数据库连接清理失败", error=e)
 
     try:
         await query_cache.stop()
         await state_redis.stop()
         logger.emit_event(LogLevel.INFO, message="✅ Redis连接清理完成")
     except Exception as e:
-        logger.emit_event(LogLevel.ERROR, message=f"❌ Redis连接清理失败: {e}")
+        logger.emit_event(LogLevel.ERROR, message="❌ Redis连接清理失败", error=e)
 
 
 # 创建 FastAPI 应用实例
@@ -200,6 +201,10 @@ async def add_request_id_header(request: Request, call_next: typing.Any) -> typi
     token = request_id_var.set(request_id)
     try:
         response = await call_next(request)
+    except Exception as exc:
+        # 在请求上下文重置前生成 500。Starlette 最外层的异常处理器会再次抛出
+        # 异常，导致 Uvicorn 重复打印包含原始参数的堆栈。
+        response = await general_exception_handler(request, exc)
     finally:
         request_id_var.reset(token)
     response.headers["X-Request-ID"] = request_id

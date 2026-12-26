@@ -49,7 +49,8 @@ async def generate_report(
         )
         logger.emit_event(
             LogLevel.INFO,
-            message=(f"成功生成报告: {request.imageId}, 类型: {request.examType}"),
+            message="成功生成报告",
+            metadata={"image_id": request.imageId},
         )
         return success_response(
             data={
@@ -66,7 +67,7 @@ async def generate_report(
     except HTTPException:
         raise
     except Exception as exc:
-        logger.emit_event(LogLevel.ERROR, message=f"生成报告失败: {exc}")
+        logger.emit_event(LogLevel.ERROR, message="生成报告失败", error=exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"生成报告失败: {exc}",

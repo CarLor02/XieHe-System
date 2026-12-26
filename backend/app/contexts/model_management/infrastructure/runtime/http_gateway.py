@@ -34,7 +34,8 @@ class HttpModelRuntimeGateway:
         except Exception as exc:
             logger.emit_event(
                 LogLevel.WARNING,
-                message=f"模型健康检查失败: {endpoint_url}: {exc}",
+                message="模型健康检查失败",
+                error=exc,
             )
             return ModelStatus.STOPPED
 

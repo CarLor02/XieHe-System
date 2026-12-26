@@ -57,7 +57,9 @@ async def create_user(
         phone=request.phone,
     )
     logger.emit_event(
-        LogLevel.INFO, message=f"管理员 {principal['id']} 创建用户 {user.id}"
+        LogLevel.INFO,
+        message="管理员创建用户",
+        metadata={"actor_id": principal["id"], "user_id": user.id},
     )
     return success_response(
         data={"id": user.id, "username": user.username}, message="用户创建成功"
