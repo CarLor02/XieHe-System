@@ -1,196 +1,73 @@
-# 🏥 医疗影像诊断系统 (Medical Imaging Diagnosis System)
+# 协和医疗影像诊断系统
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.12+-blue.svg)](https://python.org)
-[![Next.js](https://img.shields.io/badge/Next.js-15.5-black.svg)](https://nextjs.org)
-[![React](https://img.shields.io/badge/React-19.0-blue.svg)](https://reactjs.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-green.svg)](https://fastapi.tiangolo.com)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0+-orange.svg)](https://mysql.com)
+面向脊柱 X 光片的影像管理与测量系统。支持患者和团队管理、影像上传、正侧位 AI 测量、手动标注及报告生成。Web 与 Expo 移动端共享 HTTP 契约和影像规则。
 
-面向脊柱 X 光片的 AI 辅助分析系统，支持正位/侧位影像上传（MinIO 对象存储）、AI 自动测量、手动标注、报告生成等功能。
+## 启动主系统
 
-RustFS 1.0.0 的并行部署和样本验证见 [部署说明](docs/deployment/rustfs.md)；当前业务连接仍使用 MinIO。
+在仓库根目录使用 Docker 和 Docker Compose。按 [Compose 脚本](scripts/compose.sh)列出的服务域，从 [dotenv 模板](dotenv/)准备本地 `.env.*` 文件，替换占位符并限制文件权限。已有部署保留项目名、数据卷、桶名和凭据。
 
-生产环境的 MySQL 与影像备份需要单独部署。参阅[在线备份架构](docs/architecture/backend/online-backup.md)和[服务器部署、检查与恢复手册](docs/deployment/online-backup.md)。
-
-## 📋 项目概述
-
-本系统是一个完整的医疗影像诊断解决方案，包含：
-
-- 🖼️ **影像管理**: DICOM 格式影像的上传、存储、查看
-- 🤖 **AI 诊断**: 集成深度学习模型进行智能诊断
-- 📊 **报告生成**: 自动生成和编辑诊断报告
-- 👥 **用户管理**: 多角色权限管理（医生、技师、管理员）
-- 📈 **数据统计**: 诊断数据分析和统计报表
-
-## 🏗️ 系统架构
-
-```
-协和医疗影像诊断系统
-├── 前端 (Next.js 15.5 + React 19 + TypeScript)
-│   ├── 影像查看器 (Cornerstone.js + DICOM 解码)
-│   ├── 标注画布 (Fabric.js + Konva)
-│   ├── 数据可视化 (Chart.js + Recharts)
-│   └── 状态管理 (Redux Toolkit + Zustand + TanStack Query)
-├── 后端 (Python 3.11 + FastAPI)
-│   ├── REST API 服务
-│   ├── Stellarmesh 对象存储 SDK
-│   └── AI 推理代理 (调用 ap / lat 服务)
-├── MinIO                         # 影像文件对象存储
-├── AI 推理服务 (Python + YOLO)
-│   ├── ap (正位, :8001)   # Cobb 角等脊柱正位指标
-│   └── lat (侧位, :8002)      # SVA/PI 等脊柱侧位指标
-├── communication (可选)           # 扫描机本地 DICOM 文件索引服务
-├── mobile (React Native + Expo) # Android + iOS 移动端
-├── 数据库层
-│   └── MySQL 8.0+                # 主数据库
-└── 安全层
-    ├── JWT + OAuth2 认证
-    ├── bcrypt 密码加密
-    └── CORS 跨域配置
-```
-
-### 数据库设计
-
-表结构由 Alembic 管理。参阅[业务数据与持久化](docs/architecture/database/database-design.md)和 [MySQL 与状态 Redis 运维](docs/deployment/database.md)。
-
-## 📁 项目结构
-
-```
-XieHe-System/
-├── 📁 frontend/          # Web 前端 (Next.js 15.5 + React 19 + TypeScript)
-│   ├── app/             # App Router 页面入口
-│   ├── components/      # 共享 React 组件
-│   ├── services/        # API 调用层（按业务域分组）
-│   ├── hooks/           # 自定义 React Hooks
-│   ├── lib/             # axios 客户端、日志工具
-│   ├── types/           # TypeScript 类型定义
-│   ├── i18n/            # 国际化
-│   └── docs/            # 前端专项文档
-├── 📁 backend/           # 后端服务 (Python 3.11 + FastAPI)
-│   ├── app/
-│   │   ├── api/v1/      # REST API 路由与处理器
-│   │   ├── core/        # 系统配置、请求上下文与异常处理
-│   │   ├── shared/      # 数据库、状态 Redis、消息队列、日志与存储客户端
-│   │   └── contexts/    # 领域、应用用例、持久化与接口
-│   ├── alembic/         # 数据库迁移脚本
-│   └── tests/           # 单元测试 + 集成测试
-├── 📁 model/             # AI 推理服务
-│   ├── ap/       # 正位脊柱分析（端口 8001）
-│   ├── lat/          # 侧位脊柱分析（端口 8002）
-│   └── README.md    # 权重、启动与本地批量测量
-├── 📁 mobile/       # React Native + Expo 移动端（Android + iOS）
-│   └── ui-prototype/     # 独立 HTML UI 参考原型
-├── 📁 communication/     # 扫描机端 DICOM 文件索引服务（可选）
-├── 📁 docs/              # 项目文档
-├── 📁 infrastructure/    # Docker Compose 文件、Nginx、MySQL 配置
-├── 📁 dotenv/            # 环境变量模板（按服务域拆分）
-├── 📄 manage_ai.sh       # AI 容器管理脚本
-├── 📄 AGENTS.md          # 开发规则（移动端 + Web 前端）
-└── 📄 README.md          # 本文档
-```
-
-## 🚀 本地开发快速启动
-
-### 前置要求
-
-| 工具 | 版本 | 用途 |
-|---|---|---|
-| Node.js | 18+ | 前端 |
-| Python | 3.11 | 后端 |
-| uv | 0.12+ | 后端依赖与工具管理 |
-| Docker | 20.10+ | 基础设施服务 |
-
-### 启动主系统
-
-从 `dotenv/.env.*.example` 准备本地配置并替换占位符，已有部署保留数据库、MinIO、JWT 和应用账号凭据。对象存储需要独立的应用账号，配置见[对象存储与模型部署](docs/deployment/deploy_ai_service.md)。MinIO 构建及离线导入见[镜像说明](docs/deployment/build-troubleshooting.md#minio-镜像)。
+1. 配置 [MySQL 与状态 Redis](docs/deployment/database.md)，确保后端连接探测与数据库 URL 指向同一个库。
+2. 配置 [MinIO 私有桶、应用账号和签名地址](docs/deployment/deploy_ai_service.md#对象存储配置)。浏览器和移动端需能访问公开签名入口，模型需能访问单独配置的取图入口。
+3. 按[前端配置](frontend/README.md#本地开发)设置浏览器可达的 API 根地址，核对[宿主机端口](dotenv/.env.ports.example)。完成配置后构建并启动。
 
 ```bash
+./scripts/compose.sh config --quiet
 ./scripts/compose.sh build
 ./scripts/compose.sh up -d --wait
 ./scripts/compose.sh ps -a
 ```
 
-`minio-init` 创建两个私有业务桶并授权应用账号。后端和 Worker 使用 `stellarmesh-objectstorage`，浏览器和移动端按预签名 URL 上传及下载。启动模型后可使用 AI 测量功能，正位和侧位模型统一使用 Python 3.12。
+`minio-init` 和 `kafka-init` 是一次性任务，成功后以 0 退出。后端启动时自动执行 Alembic 迁移。常用端口为 Web 3030、后端 8080 和 MinIO 控制台 9001，实际绑定见 `dotenv/.env.ports`。通过后端的 `/health` 检查服务。
 
-### 分别运行应用
+默认 Compose 启动后台 Worker，**AI 推理服务与在线备份需要单独配置**。使用测量功能前准备[模型权重](model/README.md#权重与推理约定)并按[部署手册](docs/deployment/deploy_ai_service.md)启动 AP 和 LAT。生产环境另行安装[在线备份定时任务](docs/deployment/online-backup.md)。
 
-- [后端本地开发](backend/README.md)
-- [模型宿主机部署](model/README.md#宿主机启动)
-- [独立容器和跨机部署](docs/deployment/deploy_ai_service.md)
+## 运行架构
 
-前端单独开发时从仓库根目录运行以下命令。
-
-```bash
-npm install
-npm run dev --workspace medical-imaging-frontend
+```mermaid
+flowchart LR
+    Web[Web 浏览器] --> Frontend[Nginx 与静态页面]
+    Web --> API[FastAPI]
+    Mobile[Expo 移动端] --> API
+    Frontend -->|同源 API 代理| API
+    API --> DB[(MySQL)]
+    API -->|认证状态与清理租约| Redis[(Redis)]
+    API -->|上传与对象管理| S3[(MinIO 私有桶)]
+    API -->|批量测量和缩略图任务| Kafka[(Kafka)]
+    Kafka --> AI[AI Worker]
+    Kafka --> Thumb[缩略图 Worker]
+    AI --> DB
+    Thumb --> DB
+    Thumb -->|读原图和写缩略图| S3
+    API -->|单张测量| Models[AP 与 LAT 模型]
+    AI -->|批量测量| Models
+    Models -->|签名 GET| Frontend
+    Web -->|签名 PUT 和 GET| Frontend
+    Mobile -->|签名 PUT 和 GET| Frontend
+    Frontend -->|对象代理| S3
 ```
 
-### 访问地址
+图中采用 Nginx 代理两个私有桶的部署方式。后端和 Worker 使用 `stellarmesh-objectstorage`。模型按请求获取 120 秒有效的原图链接。应用日志写到标准输出，由 Docker 在各容器内轮转。
 
-| 服务 | 地址 |
-|---|---|
-| 前端 | Compose 默认 http://localhost:3030，开发服务器 http://localhost:3000 |
-| 后端 API | http://localhost:8080 |
-| API 文档 | http://localhost:8080/api/v1/docs |
-| MinIO 控制台 | http://localhost:9001 |
+## 开发入口
 
-### 默认测试账号
+| 工作 | 说明 |
+| --- | --- |
+| 后端 | [FastAPI、Python 3.11、uv、业务上下文与测试](backend/README.md) · [数据库设计](docs/architecture/database/database-design.md) |
+| Web | [Next.js 与 React 开发](frontend/README.md) · [影像中心](docs/architecture/frontend/imaging/imaging-architecture.md) · [标注查看器](docs/architecture/frontend/imaging/image-viewer/viewer-architecture.md) |
+| 移动端 | [Expo 运行与真机调试](mobile/README.md) · [应用架构](docs/architecture/mobile/expo-architecture.md) |
+| 接口与公共包 | [OpenAPI、客户端 SDK 与生成检查](apiContract/README.md) · [跨端业务规则](docs/architecture/frontend/shared-business-core.md) · [共享影像规则](docs/architecture/frontend/imaging/image-viewer/shared-imaging-core.md) |
+| 模型与数据导出 | [Python 3.12、权重与本地批量测量](model/README.md) · [导出已保存的 LabelMe 标注](docs/internal-scripts/export_labelme_dataset_by_filenames.md) |
+| 扫描机 | [可选的本地 DICOM 索引服务](communication/README.md) |
+| 协作 | [开发规则](AGENTS.md) · [业务规则](docs/business-logic/) · [许可证](LICENSE) |
 
-| 角色 | 用户名 | 密码 |
-|---|---|---|
-| 系统管理员 | `admin` | `admin123` |
-| 医生 | `doctor01` | `doctor123` |
+## 维护与排障
 
-## 🛠️ 技术栈
-
-| 层 | 技术 |
-|---|---|
-| 前端 | Next.js 15.5 + React 19 + TypeScript + Tailwind CSS v4 |
-| 后端 | Python 3.11 + FastAPI + SQLAlchemy 2.0 + Alembic + uv |
-| 对象存储 | MinIO（Stellarmesh Python SDK）|
-| AI 推理 | Python + YOLO（正面 :8001 / 侧面 :8002）|
-| 数据库 | MySQL 8.0+ |
-| 容器 | Docker + Docker Compose |
-| 反向代理 | Nginx |
-
-## 📚 文档
-
-- [后端 README](backend/README.md)
-- [前端 README](frontend/README.md)
-- [AI 模型部署指南](model/README.md#宿主机启动)
-- [项目文档](docs/README.md)
-- [前端环境变量说明](frontend/docs/ENVIRONMENT_VARIABLES.md)
-- [开发规则（AGENTS.md）](AGENTS.md)
-
-## 🧪 测试
-
-```bash
-# 公共影像规则包与 Web 前端
-npm run verify:core
-npm run type-check:web
-npm run lint:web
-npm run test:web
-
-# 后端
-cd backend
-uv sync --frozen
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-```
-
-## 📊 核心功能
-
-- ✅ **用户认证**: JWT + OAuth2 多角色权限管理
-- ✅ **影像管理**: 上传至 MinIO 对象存储，通过短期签名 URL 访问
-- ✅ **AI 自动测量**: 正面（Cobb 角/T1 倾斜）+ 侧面（SVA/PI/PT）
-- ✅ **手动标注**: Fabric.js + Konva 画布，关键点拖拽调整
-- ✅ **报告生成**: 可视化报告，指标汇总
-- ✅ **数据统计**: 实时仪表板
-- ✅ **移动端**: React Native + Expo（Android + iOS），[本地真机调试说明](mobile/README.md)
-
-## ⚠️ 免责声明
+| 任务 | 操作入口 |
+| --- | --- |
+| 部署与构建 | [镜像排错与 MinIO 离线导入](docs/deployment/build-troubleshooting.md) · [容器及跨机部署](docs/deployment/deploy_ai_service.md) |
+| 检查服务 | [日志检索与轮转](backend/README.md#应用日志) · [数据库版本和 Redis 状态](docs/deployment/database.md) |
+| 上传和批量任务 | [过期会话对账](docs/architecture/backend/image-upload-sessions.md#检查和修复过期会话) · [缩略图回填](docs/architecture/backend/image-thumbnails.md#分批回填) · [AI 队列与重试](docs/architecture/backend/image-batch-import/image-batch-import-pipeline.md) |
+| 对象与恢复 | [历史版本和只读对账](docs/architecture/backend/immutable-object-storage.md) · [备份设计](docs/architecture/backend/online-backup.md) · [服务器备份与恢复](docs/deployment/online-backup.md) |
+| 可选存储 | [RustFS 并行验证与切换](docs/deployment/rustfs.md)，默认业务存储为 MinIO |
 
 本系统仅供学习和研究使用，不应直接用于临床诊断。任何医疗决策都应由合格的医疗专业人员做出。

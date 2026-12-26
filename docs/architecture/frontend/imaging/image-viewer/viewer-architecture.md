@@ -7,9 +7,8 @@ instead of by a single horizontal component tree.
 
 ## Principles
 
-- `page.tsx` is a thin render shell: it reads the route query, calls the
-  application controller, and
-  renders the page layout.
+- `viewer/page.tsx` exports `ImageViewerPage`. That component reads the route query,
+  calls the application controller and renders the layout.
 - `application/hooks/useImageViewerController.ts` is the root application layer:
   it composes feature hooks and maps them into header, canvas, toolbar, and
   dialog props.
@@ -17,7 +16,7 @@ instead of by a single horizontal component tree.
   orchestration lives in feature `application/` and `usecases/`. UI components
   do not own measurement, keypoint, AI, persistence, or import/export rules.
 - Feature internals are not imported from outside the viewer. External modules
-  use `viewer/public.ts`.
+  use `features/image-viewer/public.ts`.
 - `shared/` only contains Web viewer helpers. Platform-neutral contracts,
   anatomy and geometry belong to `@xiehe/imaging-core`.
 
@@ -27,10 +26,10 @@ cross-platform dependency boundary.
 ## Directory Layout
 
 ```text
-viewer/
+features/image-viewer/
 ├── application/
 │   └── hooks/
-├── page.tsx
+├── ImageViewerPage.tsx
 ├── public.ts
 ├── shared/
 │   ├── constants/
@@ -167,8 +166,7 @@ Owns report display and report generation.
 
 ## Import Rules
 
-- `page.tsx` imports only the application controller and feature components
-  needed for page layout.
+- The route imports only `ImageViewerPage` from the viewer feature.
 - The application controller may compose feature barrels such as
   `./features/measurements`, but feature business rules should stay in their own
   `hooks/`, `domain/`, and `usecases/`.
@@ -182,7 +180,7 @@ Owns report display and report generation.
 - Core canvas must not access React or browser globals, and Web
   `annotation-canvas/application` must not import presentation.
 - External modules, such as `frontend/app/data-export`, must import viewer
-  types/render helpers from `@/app/imaging/viewer/public`.
+  types/render helpers from `@/app/imaging/features/image-viewer/public`.
 - Do not reintroduce root-level `components/`, `domain/`, `hooks/`, `usecase/`,
   `catalog/`, or `canvas/` directories under `viewer/`.
 

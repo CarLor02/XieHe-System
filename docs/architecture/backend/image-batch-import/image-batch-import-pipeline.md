@@ -1,9 +1,6 @@
 # 影像批量导入流水线
 
-## 目标
-
-批量导入不再等待全部文件上传后，由 FastAPI `BackgroundTasks` 在单个
-Backend 进程内并发执行 AI。每个文件完成对象存储确认后立即形成独立任务：
+[Web 影像中心](../../frontend/imaging/imaging-architecture.md#批量导入)按窗口申请[批次上传会话](api.md)。每个文件完成对象存储确认后独立创建 AI 任务。用户关闭页面后，已排队的任务继续执行。
 
 ```text
 Browser preprocess
@@ -16,14 +13,7 @@ Browser preprocess
   -> annotation persistence
 ```
 
-该设计解决以下问题：
-
-- 上传 1000 张图片时，不能在浏览器和 Backend 中同时保留 1000 个活跃请求。
-- AI 处理不能依赖某个 Uvicorn Worker 的进程内任务和信号量。
-- 页面关闭后仍能查询任务进度。
-- Kafka 重投、接口重试和 Worker 重启不能重复生成标注。
-
-系统当前通过 `BATCH_IMPORT_MAX_FILES` 限制单批文件数，默认值为 200。
+`BATCH_IMPORT_MAX_FILES` 限制单批文件数，默认 200。Kafka 重投、接口重试和 Worker 重启时必须复用任务，避免重复生成标注。
 
 ## 持久化模型
 
@@ -65,13 +55,10 @@ PENDING -> QUEUED -> RUNNING -> SUCCEEDED
 
 ### `ai_tasks`
 
-沿用现有 AI 任务表，新增：
+任务通过 `image_file_id` 关联正式影像。另有两个批量处理字段。
 
 - `batch_item_id`：关联批量导入项。
 - `attempt_count`：Worker 实际领取任务的次数。
-
-旧数据库可能存在 `study_id`，迁移会保留该字段但允许为空；新任务始终使用
-`image_file_id`。
 
 ### `image_upload_sessions`
 
@@ -169,7 +156,7 @@ Worker 不加载模型，也不替代 AP/LAT 模型服务。标注页单张 AI �
 
 ## 部署
 
-主系统 Compose 增加 `medical_ai_worker`：
+[Compose 中的 AI Worker](../../../../infrastructure/docker/compose/backend.yml) 使用以下配置。
 
 - 与 Backend 复用 `xiehe-medical-backend:local` 镜像。
 - 等待 Backend 健康，确保 Alembic 迁移先完成。
