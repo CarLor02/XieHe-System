@@ -14,11 +14,16 @@
 - 测量项的交互辅助点不会被错误地写成解剖关键点。
 - 加载历史数据时，可以从已有测量项补齐缺失的绑定关键点。
 
-当前统一绑定规则注册表已经覆盖正位和侧位的固定测量工具；完整目录见
-`measurement-keypoint-sync/measurement-tool-keypoint-sync-catalog/`。AVT、TTS、
-椎体中心和 Cobb 使用同一同步原则，但因动态参数或交互点存在而采用专用流程。
+[正位绑定规则](ap/ap-measurement-binding-rules.md)和[侧位绑定规则](lat/lat-measurement-binding-rules.md)分别说明各类工具的唯一性和使用条件。[点位对照表](measurement-keypoint-sync/tool-catalog.md)列出依赖的关键点。AVT、TTS、椎体中心和 Cobb 使用同一同步原则，另有动态参数或交互点。
 
 Cobb 的端椎在用户填写前无法确定，因此使用动态端椎映射和“同步检测层”流程；端椎确定后，它仍须遵守本规则中的双向同步、数值重算、测量项 ID 稳定和缺失依赖处理原则。
+
+## 结果面板
+
+Web [结果面板](../../../frontend/app/imaging/features/image-viewer/features/annotation-canvas/presentation/panels/MeasurementResultsPanel.tsx)可在“测量项”和“检测点”之间切换。
+
+- 测量项显示名称和值，可分别控制标注和标识的可见性，也可以删除测量项。
+- 检测点显示名称和来源，区分“AI自动检测”和“手动标注”，支持隐藏和删除。删除时按[双向同步机制](measurement-keypoint-sync/bilateral-sync-mechanism.md)处理依赖项。
 
 ## 适用性判断
 

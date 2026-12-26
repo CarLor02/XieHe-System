@@ -6,7 +6,7 @@
 
 ```text
 frontend/                       # Next.js Web 应用
-mobile/                    # React Native + Expo 移动端
+mobile/                         # React Native + Expo 移动端
 packages/xiehe-imaging-core/    # 平台无关影像规则
 packages/xiehe-*-core/          # 认证、权限、患者、上传等公共业务规则
 ```
@@ -83,7 +83,7 @@ catalog。测量新增使用纯 `planMeasurementAddition` 生成计划，Web 只
 分组和交互类别；Web/Expo 分别组合自己的文案、图标与 renderer。画布 selector 只
 依赖这些稳定字段，不依赖展示文案。
 
-AI HTTP 仍由平台发起，但响应到图像坐标、正位姿态点交换、侧位角点几何排序、弯曲
+AI HTTP 仍由平台发起，但响应到图像坐标、正位姿态点映射、侧位角点几何排序、弯曲
 位过滤和 Cobb 元数据生成由 Core application 完成。版本化标注文档由 Core 负责
 构建、解码和原图坐标缩放；平台只决定保存到 API、SecureStore 或本地维护缓存。
 

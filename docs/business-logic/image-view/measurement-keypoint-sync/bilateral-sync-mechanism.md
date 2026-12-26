@@ -22,7 +22,7 @@
 
 - 图像坐标原点位于左上角，X 向右增加，Y 向下增加。
 - 进入前端领域层后，屏幕左侧对应 `_L`，屏幕右侧对应 `_R`。
-- AI 正位模型对 `CR/CL`、`IR/IL`、`SR/SL` 使用了相反方向。该差异必须只在 AI 响应适配层交换，不能进入本机制的规则表。
+- [正位模型](../../../../model/README.md#ap)返回的六点标签已按画面方向归一化。[关键点映射](../../../../packages/xiehe-imaging-core/src/keypoints/domain/keypoint-layer-mapper.ts)沿用原标签，左侧为 `CL/IL/SL`，右侧为 `CR/IR/SR`。各工具存储顺序见[点位对照表](tool-catalog.md)。
 
 ### 2.2 椎体四角点
 
