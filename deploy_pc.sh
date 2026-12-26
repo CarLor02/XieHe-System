@@ -234,7 +234,7 @@ generate_dotenv_files() {
         print_info "未检测到运行中的 MinIO 容器，生成新凭据"
     fi
 
-    # 其他密钥（JWT、内部服务 Token）总是重新生成
+    # 已有配置在非重置部署时沿用，新环境生成独立应用凭据。
     JWT_SECRET="$(generate_secret)"
     local app_key="xiehe-$(generate_secret | head -c 12)"
     local app_secret

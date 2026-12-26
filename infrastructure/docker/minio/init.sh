@@ -2,6 +2,10 @@
 # 初始化命令与服务端共用镜像，凭据和策略文件仅写入容器内的 tmpfs。
 set -eu
 
+# 示例值即使满足 MinIO 的长度要求，也不能成为实际可用的应用密码。
+case "$STORAGE_SECRET_KEY" in
+    ''|'<replace-with-random-app-secret>') echo "请为对象存储应用账号设置独立的随机密钥" >&2; exit 1 ;;
+esac
 if [ "$STORAGE_ACCESS_KEY" = "$MINIO_ROOT_USER" ]; then
     echo "应用账号不得使用 MinIO 管理员身份" >&2
     exit 1
