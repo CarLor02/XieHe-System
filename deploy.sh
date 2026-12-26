@@ -32,7 +32,8 @@ NC='\033[0m' # No Color
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 GIT_BRANCH="main"
 COMPOSE_WRAPPER="${PROJECT_DIR}/scripts/compose.sh"
-BACKUP_DIR="${PROJECT_DIR}/backups/deploy_$(date +%Y%m%d_%H%M%S)"
+# 部署前的明文配置副本与加密在线备份分开，避免占用首次初始化所需的空目录。
+BACKUP_DIR="${PROJECT_DIR}/.deployment-backups/deploy_$(date +%Y%m%d_%H%M%S)"
 
 compose() {
     "$COMPOSE_WRAPPER" "$@"
@@ -109,7 +110,7 @@ backup_current_deployment() {
     
     if [ -d "$PROJECT_DIR/.git" ]; then
         print_step "创建备份目录: $BACKUP_DIR"
-        mkdir -p "$BACKUP_DIR"
+        mkdir -p -m 0700 "$BACKUP_DIR"
         
         # 备份环境文件
         mkdir -p "$BACKUP_DIR/dotenv"

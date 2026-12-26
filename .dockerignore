@@ -71,6 +71,9 @@ venv/
 
 # Database
 /backups/
+/.deployment-backups/
+/scripts/backup/*.env
+/scripts/backup/identity.txt
 *.db
 *.sqlite
 *.sqlite3
