@@ -267,6 +267,7 @@ project_history.json
 monitor_config.json
 
 # 备份文件
+/backups/
 *.bak
 *.backup
 *.old
