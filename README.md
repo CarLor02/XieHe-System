@@ -11,6 +11,8 @@
 
 RustFS 1.0.0 的并行部署和样本验证见 [部署说明](docs/deployment/rustfs-parallel.md)；当前业务连接仍使用 MinIO。
 
+生产环境的 MySQL 与影像备份需要单独部署。参阅[在线备份架构](docs/architecture/backend/online-backup.md)和[服务器部署、检查与恢复手册](docs/deployment/online-backup.md)。
+
 ## 📋 项目概述
 
 本系统是一个完整的医疗影像诊断解决方案，包含：

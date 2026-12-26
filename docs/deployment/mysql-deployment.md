@@ -114,15 +114,9 @@ docker compose logs mysql
 docker exec -it medical_mysql bash
 ```
 
-### 备份数据库
+### 备份和恢复
 
-```bash
-# 备份数据库
-docker exec medical_mysql mysqldump -u root -pqweasd2025 medical_imaging_system > backup.sql
-
-# 恢复数据库
-docker exec -i medical_mysql mysql -u root -pqweasd2025 medical_imaging_system < backup.sql
-```
+生产库使用[在线备份与隔离恢复操作手册](online-backup.md)。先在临时 MySQL 中验证恢复点和对象引用，再按实际受损范围修复。
 
 ### 重置数据库
 
@@ -219,11 +213,7 @@ ports:
 # 在 my.cnf 中配置 SSL
 ```
 
-4. **定期备份**
-```bash
-# 设置定时备份任务
-0 2 * * * /path/to/backup_script.sh
-```
+4. **定期备份**请按[操作手册](online-backup.md)安装 systemd 定时器并检查首个联合快照。
 
 ## 参考资料
 

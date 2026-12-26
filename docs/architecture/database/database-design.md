@@ -601,34 +601,7 @@ PARTITION BY HASH(CRC32(LEFT(series_id, 8))) PARTITIONS 16;
 
 ## 🔄 数据备份策略
 
-### 备份方案
-
-```bash
-# 全量备份 (每日凌晨2点)
-mysqldump --single-transaction --routines --triggers \
-  --master-data=2 medical_imaging_system > backup_full_$(date +%Y%m%d).sql
-
-# 增量备份 (每小时)
-mysqlbinlog --start-datetime="$(date -d '1 hour ago' '+%Y-%m-%d %H:00:00')" \
-  --stop-datetime="$(date '+%Y-%m-%d %H:00:00')" \
-  mysql-bin.* > backup_inc_$(date +%Y%m%d_%H).sql
-
-# 数据验证
-mysql -e "CHECKSUM TABLE medical_imaging_system.*;"
-```
-
-### 恢复策略
-
-```bash
-# 全量恢复
-mysql medical_imaging_system < backup_full_20241201.sql
-
-# 增量恢复
-mysql medical_imaging_system < backup_inc_20241201_14.sql
-
-# 点对点恢复
-mysqlbinlog --start-position=1234 --stop-position=5678 mysql-bin.000001 | mysql
-```
+生产环境按[在线备份架构](../backend/online-backup.md)生成 InnoDB 一致性快照，归档已关闭的 Binlog，并以同一份导出校验影像及头像引用。部署、日常检查和按事务位置恢复见[服务器操作手册](../../deployment/online-backup.md)。
 
 ## 📋 数据字典
 
