@@ -15,7 +15,7 @@ from app.contexts.teams.application import (
     TeamInvitationService,
     TeamJoinRequestService,
     TeamManagementService,
-    TeamQueryCache,
+    TeamMembershipService,
     TeamQueryService,
 )
 from app.contexts.teams.domain import (
@@ -27,6 +27,7 @@ from app.contexts.teams.infrastructure import (
     SqlAlchemyTeamInvitationRepository,
     SqlAlchemyTeamJoinRequestRepository,
     SqlAlchemyTeamManagementRepository,
+    SqlAlchemyTeamMembershipRepository,
     SqlAlchemyTeamQueryRepository,
 )
 from app.contexts.teams.infrastructure.persistence import (
@@ -37,28 +38,11 @@ from app.contexts.teams.infrastructure.persistence import (
     TeamMembershipRole,
     TeamMembershipStatus,
 )
-from app.shared.cache.service import CacheAsideService, CacheGenerationService
 from tests.db import get_test_database_url
 
 pytestmark = pytest.mark.database
 
 TestingSessionLocal: sessionmaker | None = None
-
-
-class DisabledCache:
-    enabled = False
-
-    async def get(self, key):
-        return None
-
-    async def set(self, key, value, *, ttl):
-        return False
-
-    async def delete(self, key):
-        return 0
-
-    async def increment(self, key, amount=1):
-        return 0
 
 
 def _async_database_url() -> str:
@@ -71,23 +55,19 @@ async def _open_services() -> AsyncIterator[SimpleNamespace]:
     factory = async_sessionmaker(engine, expire_on_commit=False)
     try:
         async with factory() as session:
-            cache = DisabledCache()
-            coordinator = TeamQueryCache(
-                CacheAsideService(cache),
-                CacheGenerationService(cache),
-            )
             yield SimpleNamespace(
-                queries=TeamQueryService(
-                    SqlAlchemyTeamQueryRepository(session), cache=coordinator
-                ),
+                queries=TeamQueryService(SqlAlchemyTeamQueryRepository(session)),
                 management=TeamManagementService(
-                    SqlAlchemyTeamManagementRepository(session), cache=coordinator
+                    SqlAlchemyTeamManagementRepository(session)
+                ),
+                memberships=TeamMembershipService(
+                    SqlAlchemyTeamMembershipRepository(session)
                 ),
                 join_requests=TeamJoinRequestService(
-                    SqlAlchemyTeamJoinRequestRepository(session), cache=coordinator
+                    SqlAlchemyTeamJoinRequestRepository(session)
                 ),
                 invitations=TeamInvitationService(
-                    SqlAlchemyTeamInvitationRepository(session), cache=coordinator
+                    SqlAlchemyTeamInvitationRepository(session)
                 ),
             )
     finally:
@@ -195,7 +175,7 @@ def setup_database(
 
 class TestTeamContext:
     @pytest.mark.asyncio
-    async def test_cached_query_repository_paths(self, setup_database):
+    async def test_team_discovery_and_membership_queries(self, setup_database):
         async with _open_services() as services:
             mine = await services.queries.list_user_teams(setup_database["admin_id"])
             results = await services.queries.search_teams(
@@ -209,6 +189,21 @@ class TestTeamContext:
         assert {item["name"] for item in results} == {"测试团队一", "测试团队二"}
         assert members["team"]["name"] == "测试团队一"
         assert len(members["members"]) == 2
+
+    @pytest.mark.asyncio
+    async def test_removed_member_loses_access_to_member_list(self, setup_database):
+        team_id = setup_database["team_primary_id"]
+        viewer_id = setup_database["admin_id"]
+        async with _open_services() as services:
+            members = await services.queries.get_team_members(team_id, viewer_id)
+            assert viewer_id in {item["user_id"] for item in members["members"]}
+            await services.memberships.remove_member(
+                team_id, setup_database["leader_id"], viewer_id
+            )
+
+        async with _open_services() as services:
+            with pytest.raises(TeamPermissionDenied):
+                await services.queries.get_team_members(team_id, viewer_id)
 
     @pytest.mark.asyncio
     async def test_apply_review_and_cancel_join_requests(self, setup_database):

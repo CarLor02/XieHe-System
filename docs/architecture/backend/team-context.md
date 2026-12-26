@@ -14,9 +14,7 @@ app/contexts/teams/
 │   └── rules.py        # 用户 ID、团队名和角色规范化规则
 ├── application/
 │   ├── ports/          # 查询、管理、申请、成员、邀请和访问事实端口
-│   ├── *_service.py    # 按业务流程拆分的应用服务
-│   ├── query_cache.py  # 查询缓存和统一失效协调
-│   └── cache_namespaces.py
+│   └── *_service.py    # 按业务流程拆分的应用服务
 ├── infrastructure/
 │   └── persistence/
 │       ├── models.py             # 团队 ORM 模型
@@ -34,20 +32,12 @@ app/contexts/teams/
 
 `backend/app/api/v1/api.py` 直接挂载 Context 路由。旧 `app/services/team_service.py` 和 `app/schemas/team.py` 已移除，不提供转发导入，避免新代码继续依赖历史边界。
 
-## 查询与缓存
+## 查询与访问控制
 
-以下查询使用 cache-aside，默认 TTL 为 60 秒：
-
-- 团队搜索，key 包含搜索参数和当前用户 ID 的摘要。
-- 我的团队，key 包含当前用户 ID。
-- 团队成员，key 包含团队 ID 和查看者 ID。
-
-三类查询共享 `teams:queries` generation。所有成功的团队写操作在数据库提交后递增该 generation，使旧查询缓存不可达。缓存读取、写入或失效失败不会替代 MySQL，也不会回滚已经提交的业务事务。
-
-加入申请列表和邀请列表不缓存。它们是用户直接处理的工作流队列，邀请还包含基于当前时间的过期判断，读取旧缓存会产生错误决策。
+团队搜索、我的团队、成员列表、加入申请和邀请都通过请求级仓储读取 MySQL。查询成员列表时，仓储会检查查看者的当前成员资格。移除成员的事务提交后，该成员再次请求列表会收到 HTTP 403。
 
 ## 事务边界
 
-各命令仓储使用同一个请求级 `AsyncSession`，在对应仓储内部完成校验、写入和提交；应用服务只在仓储成功返回后执行缓存失效。领域错误由 HTTP interface 统一映射为 HTTP 400、403 或 404；未预期异常记录日志并返回 500。
+各命令仓储使用同一个请求级 `AsyncSession`，在仓储内部完成校验、写入和提交。HTTP 接口将领域错误映射为 HTTP 400、403 或 404，记录未预期的异常并返回 500。
 
 影像上下文通过 `TeamAccessService` 读取可管理团队和可分配团队事实，不再直接依赖团队 ORM。同步访问适配器复用影像请求的 SQLAlchemy `Session`，因此不会引入额外事务或改变现有查询结果。

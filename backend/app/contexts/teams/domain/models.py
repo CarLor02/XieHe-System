@@ -44,9 +44,6 @@ class TeamSearchQuery:
     current_user_id: int
     limit: int
 
-    def cache_parameters(self) -> dict[str, Any]:
-        return asdict(self)
-
 
 @dataclass(frozen=True, slots=True)
 class TeamSummarySnapshot:

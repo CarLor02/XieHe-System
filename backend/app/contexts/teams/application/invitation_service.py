@@ -3,18 +3,11 @@
 from typing import Any
 
 from .ports import TeamInvitationRepository
-from .query_cache import TeamQueryCache
 
 
 class TeamInvitationService:
-    def __init__(
-        self,
-        repository: TeamInvitationRepository,
-        *,
-        cache: TeamQueryCache | None = None,
-    ) -> None:
+    def __init__(self, repository: TeamInvitationRepository) -> None:
         self._repository = repository
-        self._cache = cache or TeamQueryCache()
 
     async def invite_member(
         self,
@@ -27,7 +20,6 @@ class TeamInvitationService:
         result = await self._repository.invite_member(
             team_id, inviter_id, email, role, message
         )
-        await self._cache.invalidate()
         return result.to_json_dict()
 
     async def list_invitations(self, user_id: int) -> list[dict[str, Any]]:
@@ -42,5 +34,4 @@ class TeamInvitationService:
         result = await self._repository.respond_to_invitation(
             invitation_id, user_id, accept
         )
-        await self._cache.invalidate()
         return result.to_json_dict()

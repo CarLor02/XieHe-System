@@ -24,9 +24,6 @@ class PatientListQuery:
     def offset(self) -> int:
         return (self.page - 1) * self.page_size
 
-    def cache_parameters(self) -> dict[str, Any]:
-        return asdict(self)
-
 
 @dataclass(frozen=True, slots=True)
 class PatientSnapshot:

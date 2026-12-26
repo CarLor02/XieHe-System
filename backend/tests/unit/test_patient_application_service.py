@@ -1,11 +1,24 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
+from unittest.mock import AsyncMock
 
 import pytest
 
-from app.contexts.patients.application.patient_service import PatientApplicationService
-from app.contexts.patients.domain import PatientListQuery, PatientSnapshot
+from app.contexts.patients.application import (
+    PatientApplicationService,
+    PatientArchiveApplicationService,
+)
+from app.contexts.patients.application.ports import (
+    PatientArchiveRepository,
+    PatientRepository,
+)
+from app.contexts.patients.domain import (
+    PatientListQuery,
+    PatientNotFound,
+    PatientSnapshot,
+)
 
 
 def snapshot(patient_id: int = 1) -> PatientSnapshot:
@@ -29,85 +42,44 @@ def snapshot(patient_id: int = 1) -> PatientSnapshot:
     )
 
 
-class FakeRepository:
-    def __init__(self) -> None:
-        self.list_calls = 0
-        self.patient = snapshot()
-
-    async def list(self, query):
-        self.list_calls += 1
-        return [self.patient], 1
-
-    async def get(self, patient_id):
-        return self.patient if patient_id == self.patient.id else None
-
-    async def create(self, data, *, actor_id):
-        return self.patient
-
-    async def update(self, patient_id, data, *, actor_id):
-        return self.patient if patient_id == self.patient.id else None
-
-    async def soft_delete(self, patient_id, *, actor_id):
-        return patient_id == self.patient.id
-
-
-class MemoryCache:
-    enabled = True
-
-    def __init__(self) -> None:
-        self.values: dict[str, object] = {}
-
-    async def get(self, key):
-        return self.values.get(key)
-
-    async def set(self, key, value, *, ttl):
-        self.values[key] = value
-        return True
-
-    async def delete(self, key):
-        return int(self.values.pop(key, None) is not None)
-
-    async def increment(self, key, amount=1):
-        current = self.values.get(key, 0)
-        self.values[key] = (current if isinstance(current, int) else 0) + amount
-        return self.values[key]
-
-
 @pytest.mark.asyncio
-async def test_patient_list_is_cached_but_has_images_query_bypasses_cache() -> None:
-    repository = FakeRepository()
-    cache = MemoryCache()
-    from app.shared.cache.service import CacheAsideService, CacheGenerationService
-
-    service = PatientApplicationService(
-        repository,
-        cache=CacheAsideService(cache),
-        generations=CacheGenerationService(cache),
-    )
+async def test_patient_list_and_detail_reflect_updated_record() -> None:
+    patient = snapshot()
+    updated = replace(patient, name="更新后的姓名")
+    repository = AsyncMock(spec=PatientRepository)
+    repository.list.side_effect = [([patient], 1), ([updated], 1)]
+    repository.get.side_effect = [patient, updated]
+    repository.update.return_value = updated
+    service = PatientApplicationService(repository)
     query = PatientListQuery()
-    await service.list_patients(query)
-    await service.list_patients(query)
-    assert repository.list_calls == 1
 
-    image_query = PatientListQuery(has_images=True)
-    await service.list_patients(image_query)
-    await service.list_patients(image_query)
-    assert repository.list_calls == 3
+    assert await service.list_patients(query) == ([patient.to_json_dict()], 1)
+    assert await service.get_patient(patient.id) == patient.to_json_dict()
+
+    result = await service.update_patient(
+        patient.id, {"name": updated.name}, actor_id=7
+    )
+    assert result == updated.to_json_dict()
+    assert await service.list_patients(query) == ([result], 1)
+    assert await service.get_patient(patient.id) == result
 
 
 @pytest.mark.asyncio
-async def test_patient_update_invalidates_list_and_detail_generations() -> None:
-    repository = FakeRepository()
-    cache = MemoryCache()
-    from app.shared.cache.service import CacheAsideService, CacheGenerationService
+async def test_missing_patient_and_archive_raise_not_found() -> None:
+    patients = AsyncMock(spec=PatientRepository)
+    patients.get.return_value = None
+    archives = AsyncMock(spec=PatientArchiveRepository)
+    archives.get_summary.return_value = None
+    archives.get_full_archive.return_value = None
+    service = PatientApplicationService(patients)
+    archive = PatientArchiveApplicationService(archives)
 
-    service = PatientApplicationService(
-        repository,
-        cache=CacheAsideService(cache),
-        generations=CacheGenerationService(cache),
-    )
-    await service.update_patient(1, {"name": "更新"}, actor_id=7)
-
-    assert cache.values["generation:patients:list"] == 1
-    assert cache.values["generation:patients:detail:1"] == 1
-    assert cache.values["generation:patients:archive:1"] == 1
+    for read in (
+        service.get_patient,
+        archive.get_summary,
+        archive.get_full_archive,
+        archive.export_full_archive,
+    ):
+        with pytest.raises(PatientNotFound) as error:
+            await read(42)
+        assert error.value.patient_id == 42
