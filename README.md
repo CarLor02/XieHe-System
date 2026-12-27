@@ -20,6 +20,8 @@
 
 `minio-init` 和 `kafka-init` 是一次性任务，成功后以 0 退出。后端启动时自动执行 Alembic 迁移。常用端口为 Web 3030、后端 8080 和 MinIO 控制台 9001，实际绑定见 `dotenv/.env.ports`。通过后端的 `/health` 检查服务。
 
+日常发布可执行 `./deploy.sh`（先备份本地配置并拉取 main）或 `./scripts/docker_start_all.sh`（使用当前代码）。它们和 `deploy_pc.sh` 的常规部署共用增量更新流程。构建成功才执行 `up --wait`，随后重载 Nginx 并通过其代理检查数据库就绪接口。更新失败会返回非零，已经更新的容器不会自动回滚。先用 `./scripts/compose.sh ps -a` 和 `logs` 排查，无需先停止整套服务。
+
 [默认配置](dotenv/.env.runtime.example)下，`ai-ap` 和 `ai-lat` 只在 Compose 内网提供服务。可用 `./scripts/compose.sh logs -f ai-ap ai-lat ai-worker` 查看模型和批量任务日志。生产环境另行安装[在线备份定时任务](docs/deployment/online-backup.md)。
 
 ## 运行架构

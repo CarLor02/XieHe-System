@@ -105,21 +105,9 @@ ENV NEXT_PUBLIC_IMAGE_PREVIEW_DOWNLOAD_CONCURRENCY=${NEXT_PUBLIC_IMAGE_PREVIEW_D
 ENV NEXT_PUBLIC_IMAGE_UPLOAD_FILE_CONCURRENCY=${NEXT_PUBLIC_IMAGE_UPLOAD_FILE_CONCURRENCY}
 ENV NEXT_PUBLIC_IMAGE_UPLOAD_PART_CONCURRENCY=${NEXT_PUBLIC_IMAGE_UPLOAD_PART_CONCURRENCY}
 
-# 删除API路由健康检查(改用主页检查)
-RUN rm -rf frontend/app/api || true
-
-# 安全加固: 构建前清理可疑文件和目录
-RUN find frontend -name "*.sh" -type f ! -name "entrypoint.sh" ! -name "startup.sh" -delete 2>/dev/null || true && \
-    find frontend -name "javae" -delete 2>/dev/null || true && \
-    find frontend -name "xmrig" -delete 2>/dev/null || true && \
-    rm -rf /tmp/.XIN-unix /tmp/.X11-unix /var/tmp/.unix 2>/dev/null || true
-
 # 构建应用 - 输出到 out 目录（静态导出）
 WORKDIR /app/frontend
 RUN npm run build
-
-# 安全加固: 构建后清理临时文件和可疑目录
-RUN rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
 
 # ============================================
 # 阶段2: 生产运行时 - Nginx 静态服务器 (无Node.js，更安全)
@@ -152,12 +140,6 @@ RUN --mount=type=cache,id=xiehe-frontend-runtime-apk,target=/var/cache/apk,shari
         sed -i "s/dl-cdn.alpinelinux.org/${APK_MIRROR}/g" /etc/apk/repositories; \
     fi && \
     apk add --update-cache curl gettext
-
-# 安全加固: 清理恶意文件目录
-RUN rm -rf /tmp/.XIN-unix /tmp/.X11-unix /tmp/.* \
-           /var/tmp/.* /dev/shm/* \
-           /etc/crontabs /var/spool/cron /etc/periodic \
-           2>/dev/null || true
 
 # 复制静态构建产物到Nginx目录
 COPY --from=builder /app/frontend/out /usr/share/nginx/html

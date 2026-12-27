@@ -17,7 +17,8 @@ class AiComposeTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         (self.root / "scripts").mkdir()
-        shutil.copy(ROOT / "scripts/compose.sh", self.root / "scripts")
+        for name in ("compose.sh", "docker_start_all.sh"):
+            shutil.copy(ROOT / "scripts" / name, self.root / "scripts")
         (self.root / "infrastructure").symlink_to(ROOT / "infrastructure")
         self.env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
 

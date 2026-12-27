@@ -362,7 +362,7 @@ main_compose() {
 }
 
 # ==================== 构建镜像 ====================
-build_docker_images() {
+deploy_services() {
     print_header "构建 Docker 镜像"
     cd "$PROJECT_DIR"
     local build_args=()
@@ -374,20 +374,8 @@ build_docker_images() {
     export COMPOSE_DOCKER_CLI_BUILD=1
 
     print_step "构建已启用的 Compose 服务..."
-    main_compose build "${build_args[@]}" --build-arg BUILDKIT_INLINE_CACHE=1
-}
-
-start_services() {
-    print_header "启动服务并等待健康检查"
-    # 构建成功后只更新发生变化的容器，保留已有数据服务。
-    if ! main_compose up -d --wait --wait-timeout 240; then
-        main_compose ps -a
-        print_error "启动失败，请检查对应服务日志"
-        exit 1
-    fi
-    # 仅后端重建时容器地址可能变化，Nginx 需重新解析上游服务名。
-    main_compose exec -T frontend nginx -s reload
-    main_compose ps -a
+    XIEHE_COMPOSE_USE_EXAMPLES=0 "$PROJECT_DIR/scripts/docker_start_all.sh" \
+        "${build_args[@]}" --build-arg BUILDKIT_INLINE_CACHE=1
 }
 
 # ==================== 更新局域网 IP ====================
@@ -488,9 +476,7 @@ main() {
     check_environment
     [ "$SKIP_PULL" = "0" ] && pull_latest_code
     generate_dotenv_files
-    # 首次编译 MinIO 需要下载 Go 模块，构建失败时保留正在运行的服务。
-    build_docker_images
-    start_services
+    deploy_services
     print_summary
 
     echo ""
