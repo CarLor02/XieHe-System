@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class AiComposeTests(unittest.TestCase):
+class ComposeProfileTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -91,7 +91,30 @@ class AiComposeTests(unittest.TestCase):
 
     def test_pc_installer_defaults_to_local_models(self):
         self.run_installer()
-        self.check_local_models(self.services())
+        services = self.services()
+        self.check_local_models(services)
+        self.assertNotIn("uptime-kuma", services)
+
+    def test_monitoring_is_optional_and_independent_of_business_services(self):
+        self.run_installer(COMPOSE_PROFILES="ai,monitoring")
+        services = self.services()
+        self.check_local_models(services)
+        kuma = services.pop("uptime-kuma")
+        self.assertFalse(kuma.get("depends_on"))
+        for service in services.values():
+            self.assertNotIn("uptime-kuma", service.get("depends_on", {}))
+        self.assertEqual(kuma["logging"], services["backend"]["logging"])
+        self.assertIn("medical_network", kuma["networks"])
+        self.assertEqual(kuma["environment"], {"UPTIME_KUMA_DB_TYPE": "sqlite"})
+        (data,) = kuma["volumes"]
+        self.assertEqual((data["type"], data["target"]), ("volume", "/app/data"))
+        (port,) = kuma["ports"]
+        self.assertEqual((port["host_ip"], port["published"]), ("127.0.0.1", "3001"))
+
+        external = self.services(COMPOSE_PROFILES="monitoring", UPTIME_KUMA_PORT="3101")
+        self.assertFalse({"ai-ap", "ai-lat"} & external.keys())
+        (port,) = external["uptime-kuma"]["ports"]
+        self.assertEqual((port["published"], port["target"]), ("3101", 3001))
 
     def test_pc_installer_can_skip_models_without_weights(self):
         self.run_installer(COMPOSE_PROFILES="")

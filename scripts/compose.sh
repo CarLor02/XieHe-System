@@ -24,6 +24,7 @@ COMPOSE_FILES=(
   "infrastructure/docker/compose/backend.yml"
   "infrastructure/docker/compose/frontend.yml"
   "infrastructure/docker/compose/ai.yml"
+  "infrastructure/docker/compose/monitoring.yml"
 )
 
 if [[ "$USE_SECURITY" == "1" ]]; then

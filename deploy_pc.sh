@@ -2,7 +2,7 @@
 ################################################################################
 # XieHe Medical System - 单机局域网部署脚本 (deploy_pc.sh)
 #
-# 单机默认运行 AP 和 LAT。独立部署或无权重开发时，在 dotenv/.env.runtime 中设 COMPOSE_PROFILES=。
+# 单机默认运行 AP 和 LAT。可在 dotenv/.env.runtime 中独立选择 ai 和 monitoring。
 # 主系统通过 scripts/compose.sh 统一管理服务
 #
 # 用法:
@@ -21,6 +21,7 @@
 #
 # 示例:
 #   ./deploy_pc.sh --skip-pull             # 使用当前代码部署，先准备模型权重
+#   COMPOSE_PROFILES=ai,monitoring ./deploy_pc.sh --skip-pull  # 首次生成带模型和监控的配置
 #   COMPOSE_PROFILES= ./deploy_pc.sh --skip-pull  # 首次生成不含本地模型的配置
 #   ./deploy_pc.sh --update-ip             # 服务器 IP 变更后只更新配置
 ################################################################################
@@ -255,6 +256,7 @@ EOF
     write_if_missing ".env.ports" <<EOF
 BACKEND_PORT_BIND=0.0.0.0:8080:8080
 FRONTEND_PORT_BIND=0.0.0.0:3030:3000
+UPTIME_KUMA_PORT=3001
 MYSQL_PORT_BIND=127.0.0.1:3306:3306
 REDIS_PORT_BIND=127.0.0.1:6380:6379
 MINIO_API_PORT_BIND=0.0.0.0:9000:9000

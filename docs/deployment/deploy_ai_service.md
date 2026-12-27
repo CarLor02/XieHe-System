@@ -62,7 +62,7 @@ STORAGE_AI_ENDPOINT=http://frontend:3000
 
 ## 独立部署或关闭本地模型
 
-在主系统 `dotenv/.env.runtime` 设置 `COMPOSE_PROFILES=`，主系统仍运行 AI Worker。开发机不做测量时，同时将 `dotenv/.env.backend` 中的两个模型地址设为空。新环境也可执行 `COMPOSE_PROFILES= ./deploy_pc.sh --skip-pull` 生成这种配置。
+在主系统 `dotenv/.env.runtime` 设置 `COMPOSE_PROFILES=`，已启用[监控](monitoring.md)时保留 `COMPOSE_PROFILES=monitoring`。主系统仍运行 AI Worker。开发机不做测量时，同时将 `dotenv/.env.backend` 中的两个模型地址设为空。新环境也可执行 `COMPOSE_PROFILES= ./deploy_pc.sh --skip-pull` 生成这种配置。
 
 以主系统为 `192.168.1.10`、两种模型部署在 `192.168.1.20` 为例。将以下内容分别写入对应文件。独立容器中的 `localhost` 指向容器自己。
 
