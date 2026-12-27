@@ -241,7 +241,7 @@ main() {
     
     # 询问是否查看日志
     echo ""
-    read -p "是否查看实时日志? (y/n) " -n 1 -r
+    read -p "是否查看实时日志? (y/n) " -n 1 -r || return 0
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         show_logs

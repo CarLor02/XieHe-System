@@ -24,7 +24,7 @@ echo "$*" >> "$TRACE"
 STUB
 chmod +x docker scripts/compose.sh
 
-./deploy.sh <<< yn >/dev/null
+printf y | ./deploy.sh >/dev/null
 grep -q '^build' "$TRACE"
 grep -q '^up .*--wait' "$TRACE"
 grep -q '^exec .*frontend nginx -s reload' "$TRACE"
