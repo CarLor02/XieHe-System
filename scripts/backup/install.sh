@@ -31,12 +31,21 @@ fi
 timers=()
 write_job() {
   local name="xiehe-online-$1" calendar="$2" action="$3"
+  local timeout=infinity
+  local requirements="Requires=docker.service
+RequiresMountsFor=/srv/xiehe-system/backups"
+  if [[ "$1" == status ]]; then
+    # 挂载失败也要上报。等待长备份持有的锁时，给下一轮检查留出时间。
+    requirements=""
+    timeout=50min
+  else
+    timers+=("$name.timer")
+  fi
   cat > "$units/$name.service" <<EOF
 [Unit]
 Description=XieHe online backup ($1)
 After=docker.service
-Requires=docker.service
-RequiresMountsFor=/srv/xiehe-system/backups
+$requirements
 
 [Service]
 Type=oneshot
@@ -47,7 +56,7 @@ UMask=0077
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=6
-TimeoutStartSec=infinity
+TimeoutStartSec=$timeout
 EOF
   cat > "$units/$name.timer" <<EOF
 [Unit]
@@ -61,13 +70,14 @@ AccuracySec=1min
 [Install]
 WantedBy=timers.target
 EOF
-  timers+=("$name.timer")
 }
 
 write_job full '*-*-* 02:00:00' run
 write_job binlog '*-*-* *:10:00' archive
 write_job objects '*-*-* *:20:00' copy
 write_job verify 'Sun *-*-* 04:30:00' 'verify --deep'
+# 只安装单元，配置并验证本机 Push 后由管理员单独启用。
+write_job status '*-*-* *:40:00' 'status --push'
 if ! "$render_only"; then
   systemctl daemon-reload
   systemctl enable --now "${timers[@]}"

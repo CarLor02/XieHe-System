@@ -35,6 +35,8 @@ ssh -N -L 3001:127.0.0.1:3001 user@server
 
 前端 `/health` 由 Nginx 直接返回。核心服务检查经过 Nginx、FastAPI 并执行 MySQL 查询，适合作为云端外部拨测的路径。若业务仅允许内网访问，在可访问的独立网络中探测。Redis 故障时组件接口仍可能返回 200，须判断 JSON。模型检查覆盖权重加载，MinIO 检查覆盖服务存活。推理结果、上传下载和后台任务消费仍需通过业务检查与日志排查。
 
+另可按[备份状态上报](online-backup.md#备份状态上报)创建 Push 监控并启用独立定时器。停用 Kuma 前也要停用该定时器。
+
 ## 飞书通知
 
 在飞书告警群添加[自定义机器人](https://open.feishu.cn/document/client-docs/bot-v3/add-custom-bot?lang=zh-CN)。在 Kuma 的「设置 → 通知」中选择 Feishu，填写 Webhook，保存后给监控项绑定通知。固定出口 IP 可配置白名单。当前固定版本的[飞书适配器](https://github.com/louislam/uptime-kuma/blob/2.5.13/server/notification-providers/feishu.js)没有签名密钥配置，测试文本与正式卡片也不同。

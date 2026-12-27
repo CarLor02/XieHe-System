@@ -3,17 +3,30 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from http.client import HTTPConnection
 from pathlib import Path
 
 from botocore.exceptions import ClientError
 
 from . import binlog, objects, snapshots
 from .mysql import Position
-from .vault import DEFAULT_ENV, Failure, Vault, open_vault, read, require, save, utc
+from .vault import (
+    DEFAULT_ENV,
+    Failure,
+    Vault,
+    open_vault,
+    read,
+    require,
+    save,
+    settings,
+    utc,
+)
 
 
 def arguments() -> argparse.Namespace:
@@ -27,9 +40,12 @@ def arguments() -> argparse.Namespace:
         "archive": "轮转并归档日志",
         "copy": "只增量复制对象",
         "list": "列出成功快照",
-        "status": "本地健康检查",
     }.items():
         commands.add_parser(name, help=help_text)
+    status_parser = commands.add_parser("status", help="本地健康检查")
+    status_parser.add_argument(
+        "--push", action="store_true", help="将检查结果发送给本机 Uptime Kuma"
+    )
     verify = commands.add_parser("verify", help="隔离导入与校验")
     verify.add_argument("--id")
     verify.add_argument("--deep", action="store_true", help="额外解密全部对象")
@@ -155,9 +171,7 @@ def scheduled(vault: Vault, args: argparse.Namespace) -> None:
     save(state, {"ok": True, "finished": utc().isoformat()})
 
 
-def main() -> int:
-    os.umask(0o077)
-    args = arguments()
+def run(args: argparse.Namespace) -> int:
     try:
         with open_vault(args.env_file, initialize=args.action == "init") as vault:
             execute(vault, args)
@@ -181,6 +195,47 @@ def main() -> int:
     else:
         return 0
     return 1
+
+
+def push_status(env: Path, healthy: bool) -> None:
+    # 只按本机地址直连，不经过代理或跟随重定向。丢弃管理页示例中的 status、msg 等参数。
+    match = re.fullmatch(
+        r"http://(?:127\.0\.0\.1|localhost):([0-9]{1,5})(/api/push/[A-Za-z0-9_-]+)(?:\?.*)?",
+        settings(env).get("KUMA_PUSH_URL", ""),
+    )
+    if not match or not 1 <= int(match[1]) <= 65535:
+        raise Failure("请检查备份配置中的本机 KUMA_PUSH_URL")
+    query = "status=up&msg=backup_ok" if healthy else "status=down&msg=backup_failed"
+    connection = HTTPConnection("127.0.0.1", int(match[1]), timeout=5)
+    try:
+        connection.request("GET", f"{match[2]}?{query}")
+        response = connection.getresponse()
+        require(response.status == 200, f"Kuma 上报失败，HTTP {response.status}")
+        result = json.loads(response.read(4096))
+        require(
+            isinstance(result, dict) and result.get("ok") is True, "Kuma 未确认上报"
+        )
+    finally:
+        connection.close()
+
+
+def main() -> int:
+    os.umask(0o077)
+    args = arguments()
+    code = run(args)
+    if args.action == "status" and args.push:
+        # 释放备份锁后再发心跳。挂载、密钥或校验失败也要告警，送达不能掩盖检查失败。
+        try:
+            push_status(args.env_file, code == 0)
+        except Failure as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        except Exception as exc:
+            # 异常或响应正文可能包含 Push 令牌。
+            print(f"Kuma 上报失败 {type(exc).__name__}", file=sys.stderr)
+            return 1
+        print("Kuma 已接收备份检查结果")
+    return code
 
 
 if __name__ == "__main__":

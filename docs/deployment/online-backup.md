@@ -5,7 +5,7 @@
 | 需求 | 入口 |
 | --- | --- |
 | 首次部署 | [准备环境](#准备环境) → [配置账号](#配置账号) → [建立基线并安装](#建立基线并安装) |
-| 例行操作 | [日常检查](#日常检查) · [排查失败](#排查失败) |
+| 例行操作 | [接入备份告警](#备份状态上报) · [日常检查](#日常检查) · [排查失败](#排查失败) |
 | 误删记录、错误 SQL | [选择恢复点](#选择恢复点) · [检查和提取数据库记录](#检查和提取数据库记录) |
 | 找回影像、头像、配置 | [提取单个对象或配置](#提取单个对象或配置) |
 | 数据卷损毁和恢复演练 | [联合恢复到独立环境](#联合恢复到独立环境) · [切换与清场](#切换与清场) |
@@ -147,7 +147,7 @@ systemd-analyze verify "$preview"/*.service "$preview"/*.timer
 systemctl list-timers --all 'xiehe-online-*'
 ```
 
-安装程序会再次执行 check 和 status。四个定时器均按服务器本地时间运行，关机期间错过的任务开机后补一次。共用文件锁，同一时间只运行一个任务，手动命令也可能等锁。
+安装程序会再次执行 check 和 status，默认启用以下四个定时器。任务按服务器本地时间运行，关机期间错过的任务开机后补一次。共用文件锁，同一时间只运行一个任务，手动命令也可能等锁。
 
 | 定时器后缀 | 计划 | 对应命令 |
 | --- | --- | --- |
@@ -156,16 +156,35 @@ systemctl list-timers --all 'xiehe-online-*'
 | objects | 每小时 20 分 | copy |
 | verify | 每周日 04:30 | verify --deep |
 
-代码和工具目录变更后重新执行安装脚本。若需暂时停用定时器，执行下列命令。已开始的服务会继续运行，待其结束再切换代码。恢复调度可重新运行安装脚本。
+代码和工具目录变更后重新执行安装脚本。若需暂时停用定时器，执行下列命令。已开始的服务会继续运行，待其结束再切换代码。恢复调度可重新运行安装脚本，按需单独恢复状态上报。
 
 ```bash
-systemctl disable --now xiehe-online-{full,binlog,objects,verify}.timer
+systemctl disable --now xiehe-online-{full,binlog,objects,verify,status}.timer
 systemctl list-units 'xiehe-online-*.service'
 ```
 
+## 备份状态上报
+
+已部署[本机 Uptime Kuma](monitoring.md)时可启用。安装脚本生成第五个定时器 `xiehe-online-status.timer`，默认不启用。旧部署升级后先重新执行 `./scripts/backup/install.sh`，再按以下步骤配置。
+
+1. 在 Kuma 中新建 Push 监控，名称可用「生产环境 · 备份状态」。心跳间隔建议 **8100 秒**，重试次数 **0**。每小时 40 分检查一次，明确失败立即标为故障，超过 2 小时 15 分未收到心跳也会告警。这个间隔允许偶尔因长备份或维护错过一轮检查。
+2. 用编辑器在 `/etc/xiehe-online/backup.env` 中添加 `KUMA_PUSH_URL`，值为管理页生成的完整 Push URL，用单引号包裹。保持文件权限 `0600`。只接受 `http://127.0.0.1:3001/api/push/<令牌>` 或 localhost 同等地址，端口按服务器的 `UPTIME_KUMA_PORT` 调整。不要将令牌放入命令行、项目 dotenv、单元文件或日志。
+3. 手工验证成功且 Kuma 已收到心跳后，单独启用定时器。
+
+```bash
+./scripts/backup/backup.sh status --push
+systemctl enable --now xiehe-online-status.timer
+systemctl list-timers --all xiehe-online-status.timer
+journalctl -u xiehe-online-status.service -n 20 --no-pager
+```
+
+状态检查沿用下文的本地校验，释放备份锁后只发送 `up/backup_ok` 或 `down/backup_failed`，忽略示例 URL 中原有的查询参数。检查失败或 Kuma 未确认接收均返回非零。检查任务最多运行 50 分钟，等锁超时、无法读取配置或上报失败时，由 Kuma 的心跳超时兜底。Kuma 自身停机期间无法通知。
+
+普通 `status` 和原有备份命令均不发通知。故障详情留在本机，可单独执行 `status` 区分备份与上报故障。停用监控前运行 `systemctl disable --now xiehe-online-status.timer`，并在 Kuma 中暂停该监控项。
+
 ## 日常检查
 
-本阶段没有邮件、消息或 Webhook 通知。建议每天检查状态，每周确认深度验证结果，每月做一次隔离恢复并记录耗时。
+未启用上报时建议每天检查状态。每周确认深度验证结果，每月做一次隔离恢复并记录耗时。
 
 ```bash
 B=./scripts/backup/backup.sh

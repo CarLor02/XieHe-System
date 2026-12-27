@@ -33,7 +33,7 @@ flowchart TD
 | mysql、binlog | 容器内导出和轮转，原始日志归档，断网沙箱和回放 |
 | objects、references | S3 增量读取、密文与明文检查、快照引用清单、独立目标恢复 |
 | snapshots | 联合发布、保留窗口、指定恢复点和深度检查 |
-| 命令行与 systemd | 计划任务、状态和退出码。本阶段没有通知渠道 |
+| 命令行与 systemd | 原有任务独立运行。可选的[状态上报](../../deployment/online-backup.md#备份状态上报)在释放备份锁后将检查结果发送给本机 Uptime Kuma |
 
 ### MySQL
 
