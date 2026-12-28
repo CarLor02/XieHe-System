@@ -237,30 +237,18 @@ export function ImageEditorScreen({
               />
             </View>
           )}
-          {!!state.message && !state.error && (
-            <View style={styles.message}>
-              <Icon
-                name="checkmark-circle-outline"
-                color={c.success}
-                size={15}
-              />
-              <Text accessibilityLiveRegion="polite" style={styles.messageText}>
-                {typeof state.message === 'string'
-                  ? state.message
-                  : state.message.text}
-              </Text>
-              {typeof state.message !== 'string' &&
-                state.message.action === 'undo-ai-fill' && (
-                  <EditorButton
-                    label="撤回补全"
-                    onPress={() => session.undo()}
-                    disabled={
-                      !session.editable || state.dragging || !!state.drawing
-                    }
-                  />
-                )}
-            </View>
-          )}
+          {typeof state.message === 'string' &&
+            !!state.message &&
+            !state.error && (
+              <View style={styles.message}>
+                <Icon
+                  name="checkmark-circle-outline"
+                  color={c.success}
+                  size={15}
+                />
+                <Text style={styles.messageText}>{state.message}</Text>
+              </View>
+            )}
           {!fullscreen && (
             <View style={styles.hint}>
               <Text numberOfLines={2} style={styles.hintText}>

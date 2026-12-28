@@ -1,4 +1,10 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { Image } from 'expo-image';
 import {
   ActivityIndicator,
@@ -20,6 +26,25 @@ import { useCanvasGestures } from './interaction/useCanvasGestures';
 import { AnnotationOverlay } from './AnnotationOverlay';
 import { EditorButton } from './EditorButton';
 import { editorColors as c } from './editorTheme';
+
+// 提示悬浮于影像上方，避免改变画布尺寸而触发重新适配。
+function AiNotice({ text, onUndo }: { text: string; onUndo?: () => void }) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(false), 6000);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <View style={styles.aiNotice}>
+      <Text accessibilityLiveRegion="polite" style={styles.aiSummary}>
+        {text}
+      </Text>
+      {onUndo && <EditorButton label="撤回补全" onPress={onUndo} />}
+    </View>
+  );
+}
+
 export function EditorCanvas({
   session,
   readouts,
@@ -186,6 +211,19 @@ export function EditorCanvas({
           <Text style={styles.caption}>正在加载影像…</Text>
         </View>
       )}
+      {typeof state.message === 'object' && !state.error && (
+        <AiNotice
+          text={state.message.text}
+          onUndo={
+            state.message.action === 'undo-ai-fill' &&
+            session.editable &&
+            !state.dragging &&
+            !state.drawing
+              ? () => session.undo()
+              : undefined
+          }
+        />
+      )}
       <ScrollView
         style={[
           styles.shortcuts,
@@ -246,6 +284,21 @@ const styles = StyleSheet.create({
     color: c.muted,
     fontSize: 10,
   },
+  aiNotice: {
+    position: 'absolute',
+    top: 14,
+    left: 12,
+    right: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingLeft: 12,
+    paddingRight: 4,
+    gap: 6,
+    borderRadius: 9,
+    backgroundColor: c.panel,
+  },
+  aiSummary: { flex: 1, color: c.blueLight, fontSize: 12 },
   shortcuts: {
     position: 'absolute',
     right: 12,

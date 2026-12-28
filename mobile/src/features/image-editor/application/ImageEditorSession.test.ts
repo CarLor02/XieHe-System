@@ -1154,7 +1154,7 @@ describe('AI and report application workflow', () => {
       action: 'undo-ai-fill',
     });
     expect(await session.analyze()).toBe(false);
-    expect(session.getState().message).toBe('没有可补全的项目');
+    expect(session.getState().message).toEqual({ text: '没有可补全的项目' });
     session.undo();
     expect(session.snapshot).toEqual(before);
     session.redo();
@@ -1319,6 +1319,33 @@ describe('手动关键点绘制', () => {
       session.snapshot?.keypoints
     );
     expect(saved.reportText).toBe('已有报告');
+  });
+
+  it('连续标点中允许一键补全，退出已补齐的序列并保持关键点可见', async () => {
+    const { session, gateway } = await setup();
+    session.chooseTool('keypoint-group:T1');
+    session.placePoint(points[0], 1);
+    expect(session.canAnalyze).toBe(true);
+    gateway.measure.mockResolvedValue({
+      measurements: [],
+      vertebrae: [
+        {
+          label: 'T1',
+          corners: [{ x: 108, y: 105 }, points[1], points[2], points[3]],
+          confidence: 0.9,
+          source: AnnotationSource.AI,
+        },
+      ],
+    });
+    expect(await session.analyze()).toBe(true);
+    expect(session.getState().drawing).toBeNull();
+    expect(session.getState().tool).toBe('keypoint');
+    expect(session.snapshot?.keypoints).toHaveLength(4);
+    expect(session.snapshot?.measurements[0].points).toEqual(
+      points.slice(0, 2)
+    );
+    session.undo();
+    expect(session.snapshot?.keypoints.map(k => k.point)).toEqual([points[0]]);
   });
 
   it('取消连续绘制保留已落点，取消后仍可编辑且可撤销该点', async () => {

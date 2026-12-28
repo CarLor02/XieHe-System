@@ -7,6 +7,7 @@ import {
 } from '@xiehe/imaging-core/ai';
 import { runMeasurementReport } from '@xiehe/imaging-core/reports';
 import {
+  formatAiMeasurementSummary,
   getAnnotationConfig,
   getDescriptionForType,
   getAnnotationTypeId,
@@ -84,7 +85,7 @@ export interface EditorState {
   working: 'ai' | 'report' | null;
   conflict: boolean;
   error: string;
-  message: string | { text: string; action: 'undo-ai-fill' };
+  message: string | { text: string; action?: 'undo-ai-fill' };
   tool: string;
   drawing: DrawingSession | null;
   drawingPreview: Point[];
@@ -180,7 +181,7 @@ export class ImageEditorSession {
       !this.state.saving &&
       !this.state.working &&
       !this.state.conflict &&
-      !this.state.drawing &&
+      (!this.state.drawing || !!this.state.drawing.keypointSequence) &&
       !this.state.dragging
     );
   }
@@ -796,16 +797,20 @@ export class ImageEditorSession {
       // TIFF 缩略图不能确定原图尺寸，即使无新增标注也允许恢复编辑能力。
       this.update({ imageSize: prepared.imageSize });
       if (merged.status === 'unchanged') {
-        this.update({ message: '没有可补全的项目' });
+        this.update({ message: { text: '没有可补全的项目' } });
         return false;
       }
+      // 连续标点的已落点都已提交。成功后退出旧序列，保留关键点显示状态。
+      if (this.state.drawing?.keypointSequence) this.cancelDrawing();
+      const summary = formatAiMeasurementSummary(merged);
       this.commit(merged.snapshot);
       this.update({
         selection: null,
-        tool: 'hand',
-        message: hasExistingAnnotations(base)
-          ? { text: merged.message, action: 'undo-ai-fill' }
-          : merged.message + '，请核对后保存',
+        tool: this.state.tool === 'keypoint' ? 'keypoint' : 'hand',
+        message:
+          merged.mode === 'fill'
+            ? { text: summary, action: 'undo-ai-fill' }
+            : { text: summary + '，请核对后保存' },
       });
       return true;
     } catch (cause) {

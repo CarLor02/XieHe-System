@@ -34,6 +34,7 @@ export function EditorButton({
       style={({ pressed }) => [
         styles.button,
         compact && styles.compact,
+        compact && showCompactLabel && styles.stacked,
         active && styles.active,
         primary && { backgroundColor: c.blue, borderColor: c.blue },
         { opacity: disabled ? 0.35 : pressed ? 0.7 : 1 },

@@ -49,7 +49,7 @@ export type AiEditorMergeResult =
       snapshot: AnnotationEditorSnapshot;
       addedMeasurements: number;
       addedKeypoints: number;
-      message: string;
+      mode: 'initial' | 'fill';
     };
 
 /** 兼容只返回固定测量的旧模型。仅通过当前体位的明确绑定恢复缺失点。 */
@@ -197,17 +197,10 @@ export function mergeAiEditorState({
   }
   const added = measurements.slice(current.measurements.length);
   if (!added.length && !addedKeypoints) return { status: 'unchanged' };
-  const preserved = current.measurements.length
-    ? `已保留 ${current.measurements.length} 项`
-    : '已保留原有点位';
-  const addedLabel = added.length
-    ? `${added.length} 项测量`
-    : `${addedKeypoints} 个关键点`;
+  const previousAiIds = new Set(current.aiMeasurementIds);
   return {
     status: 'applied',
-    message: filling
-      ? `${preserved}，AI 新增 ${addedLabel}`
-      : `AI 已加载 ${addedLabel}`,
+    mode: filling ? 'fill' : 'initial',
     addedMeasurements: added.length,
     addedKeypoints,
     snapshot: {
@@ -221,7 +214,9 @@ export function mergeAiEditorState({
         ? keypointsToCfhAnnotation(keypoints)
         : prepared.cfhAnnotation,
       aiMeasurementIds: [
-        ...current.aiMeasurementIds,
+        ...current.measurements
+          .filter(item => previousAiIds.has(item.id))
+          .map(item => item.id),
         ...added.map(item => item.id),
       ],
     },
