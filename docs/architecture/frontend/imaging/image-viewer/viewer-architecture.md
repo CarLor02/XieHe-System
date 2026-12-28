@@ -105,9 +105,9 @@ the dependency graph and pure workflows live in core. Detailed rules are documen
   writeback, deletion plans and measurement derivation.
 - `application/usecases/createBoundMeasurementUseCase.ts` creates bound
   Cobb/AVT/TTS/vertebra-center measurements.
-- `application/usecases/synchronizeMeasurementsUseCase.ts` separates AI initial
-  derivation, existing measurement recalculation, and unique non-Cobb
-  derivation after keypoint changes.
+- Core recalculates existing measurements on drag. Explicit point confirmation
+  and AI completion can also call `deriveMissingFixedMeasurementsFromKeypoints`
+  to append missing fixed measurements.
 - `application/hooks/useMeasurementKeypointWorkflow.ts` coordinates React state
   across the two sibling features.
 - `application/hooks/useMeasurementWorkflow.ts` owns measurement commands that
@@ -116,10 +116,13 @@ the dependency graph and pure workflows live in core. Detailed rules are documen
 ### `features/ai-measurement`
 
 The viewer requests measurements once through `ai/predict`.
-`@xiehe/imaging-core/ai` prepares the measurements, vertebrae, keypoints and
-femoral head center from the same response. The workflow in
-`usecases/aiMeasurementWorkflowUseCase.ts` applies that snapshot to the editor
-and clears manual point bindings.
+`usecases/aiMeasurementWorkflowUseCase.ts` prepares a candidate snapshot via
+`@xiehe/imaging-core/ai`. The study header merges it into the latest draft from
+the same image session using `mergeAiEditorState`. An empty editor accepts the
+initial model results. In an existing draft, the shared workflow preserves
+existing points, measurements, calibration and manual bindings, then derives
+additions from the merged points. Only a changed snapshot enters undo history.
+A response from a previous image or reload is discarded.
 
 ### `features/bindings`
 

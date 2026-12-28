@@ -299,8 +299,21 @@ export function useMeasurementKeypointWorkflow({
     );
   }, [cfhAnnotation, examType, isKeypointExam, setKeypoints, vertebraeLayer]);
 
+  // AI 合并和撤回/重做已提供完整快照，不能把这次恢复当作一次新的拖动重算。
+  const synchronizedKeypoints = useRef<KeypointAnnotation[] | null>(null);
+  const restoreSynchronizedKeypoints = useCallback(
+    (next: KeypointAnnotation[]) => {
+      synchronizedKeypoints.current = next;
+      setKeypoints(next);
+    },
+    [setKeypoints]
+  );
+
   useEffect(() => {
-    if (!isKeypointExam || keypoints.length === 0) return;
+    const synchronized = synchronizedKeypoints.current;
+    synchronizedKeypoints.current = null;
+    if (!isKeypointExam || keypoints.length === 0 || keypoints === synchronized)
+      return;
     setMeasurements(previous =>
       recalculateExistingMeasurements(previous, keypoints)
     );
@@ -971,13 +984,13 @@ export function useMeasurementKeypointWorkflow({
     setShowVertebraeLayer,
     activeVertebraeLayer,
     completeVertebraGroups,
-    aiMeasurementIdsRef,
     recalculateExistingMeasurements,
     restoreFixedMeasurementsFromKeypoints,
     restorePersistedKeypointState,
     applyHydratedKeypointState,
     clearKeypointState,
     restoreAiMeasurementIds,
+    restoreSynchronizedKeypoints,
     getAiMeasurementIdsSnapshot,
     handleKeypointAdd,
     handleKeypointDelete,

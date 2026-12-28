@@ -1,142 +1,187 @@
-import {
-  Dispatch,
-  MutableRefObject,
-  SetStateAction,
-  useCallback,
-  useState,
-} from 'react';
-import {
-  CfhAnnotation,
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type {
   ImageSize,
-  MeasurementData,
-  Point,
   VertebraAnnotation,
 } from '@xiehe/imaging-core/contracts';
-import type { ImageData } from '@xiehe/imaging-core/editor';
-import { AnnotationBindings } from '@xiehe/imaging-core/bindings';
+import { mergeAiEditorState } from '@xiehe/imaging-core/ai';
+import { formatAiMeasurementSummary } from '@xiehe/imaging-catalog/annotations';
+import {
+  areAnnotationEditorSnapshotsEqual,
+  type AnnotationEditorSnapshot,
+} from '@xiehe/imaging-core/editor';
 import { saveMeasurements } from '@/app/imaging/features/image-viewer/features/measurements/application/usecases/saveMeasurementsUseCase';
+import { measurementValueCalculator } from '@/app/imaging/features/image-viewer/features/measurements/application/usecases/calculateMeasurementValue';
 import { runAiMeasurementWorkflow } from '@/app/imaging/features/image-viewer/features/ai-measurement';
-import { KeypointAnnotation } from '@xiehe/imaging-core/keypoints';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger(
+  'app.imaging.features.image.viewer.features.study.header'
+);
 
 interface UseStudyHeaderActionsOptions {
   imageId: string;
-  imageData: ImageData;
+  examType: string;
+  reloadToken: number;
+  drawing: boolean;
   annotationVersion: number;
   setAnnotationVersion: (version: number) => void;
   imageNaturalSize: ImageSize | null;
   setImageNaturalSize: (imageSize: ImageSize) => void;
-  standardDistance: number | null;
-  standardDistancePoints: Point[];
-  pointBindings: AnnotationBindings;
-  setPointBindings: (bindings: AnnotationBindings) => void;
-  measurements: MeasurementData[];
-  setMeasurements: Dispatch<SetStateAction<MeasurementData[]>>;
+  snapshot: AnnotationEditorSnapshot;
+  applyAiSnapshot: (snapshot: AnnotationEditorSnapshot) => void;
   reportText: string;
   activeVertebraeLayer: VertebraAnnotation[];
-  cfhAnnotation: CfhAnnotation | null;
-  setVertebraeLayer: Dispatch<SetStateAction<VertebraAnnotation[]>>;
-  setKeypoints: Dispatch<SetStateAction<KeypointAnnotation[]>>;
   setShowVertebraeLayer: (isVisible: boolean) => void;
-  setCfhAnnotation: Dispatch<SetStateAction<CfhAnnotation | null>>;
-  aiMeasurementIdsRef: MutableRefObject<Set<string>>;
   setSaveMessage: (message: string) => void;
   onAnnotationConflict?: (message: string) => void;
 }
 
-export function useStudyHeaderActions({
-  imageId,
-  imageData,
-  annotationVersion,
-  setAnnotationVersion,
-  imageNaturalSize,
-  setImageNaturalSize,
-  standardDistance,
-  standardDistancePoints,
-  pointBindings,
-  setPointBindings,
-  measurements,
-  setMeasurements,
-  reportText,
-  activeVertebraeLayer,
-  cfhAnnotation,
-  setVertebraeLayer,
-  setKeypoints,
-  setShowVertebraeLayer,
-  setCfhAnnotation,
-  aiMeasurementIdsRef,
-  setSaveMessage,
-  onAnnotationConflict,
-}: UseStudyHeaderActionsOptions) {
-  const [isSaving, setIsSaving] = useState(false);
-  const [isAIMeasuring, setIsAIMeasuring] = useState(false);
+interface AiNotice {
+  message: string;
+  error?: boolean;
+  applied?: AnnotationEditorSnapshot;
+}
 
-  const handleAIMeasurement = useCallback(() => {
-    void runAiMeasurementWorkflow({
-      imageId,
-      imageData,
-      imageNaturalSize,
-      setImageNaturalSize,
-      setMeasurements,
-      setPointBindings,
-      setSaveMessage,
-      setIsAIMeasuring,
-      setVertebraeLayer,
-      setKeypoints,
-      setShowVertebraeLayer,
-      setCfhAnnotation,
-      aiMeasurementIdsRef,
-    });
-  }, [
-    aiMeasurementIdsRef,
-    imageData,
+export function useStudyHeaderActions(options: UseStudyHeaderActionsOptions) {
+  const {
     imageId,
+    examType,
+    reloadToken,
+    snapshot,
     imageNaturalSize,
-    setCfhAnnotation,
-    setImageNaturalSize,
-    setKeypoints,
-    setMeasurements,
-    setPointBindings,
     setSaveMessage,
-    setShowVertebraeLayer,
-    setVertebraeLayer,
-  ]);
+  } = options;
+  const [isSaving, setIsSaving] = useState(false);
+  const session = useMemo(
+    () => ({ imageId, examType, reloadToken }),
+    [imageId, examType, reloadToken]
+  );
+  const [pending, setPending] = useState<typeof session | null>(null);
+  const [notice, setNotice] = useState<
+    (AiNotice & { session: typeof session }) | null
+  >(null);
+  const latest = useRef<{
+    session: typeof session;
+    options: UseStudyHeaderActionsOptions;
+  } | null>(null);
+  useLayoutEffect(() => {
+    latest.current = { session, options };
+    return () => {
+      latest.current = null;
+    };
+  });
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  const handleSaveMeasurements = useCallback(() => {
+  const handleAIMeasurement = async () => {
+    if (pending === session || isSaving || options.drawing) return;
+    setPending(session);
+    setNotice(null);
+    setSaveMessage('');
+    try {
+      const result = await runAiMeasurementWorkflow({
+        imageId,
+        examType,
+        imageNaturalSize,
+        calibration: snapshot,
+      });
+      // 等待期间仍可标注。只向同一次影像加载的最新草稿合并，历史也从这一刻开始。
+      if (latest.current?.session !== session) return;
+      const editor = latest.current.options;
+      if (editor.drawing) {
+        setNotice({
+          session,
+          message: '已保留正在绘制的点，请完成绘制后重试',
+          error: true,
+        });
+        return;
+      }
+      const current = editor.snapshot;
+      const merged =
+        result.status === 'ready'
+          ? mergeAiEditorState({
+              current,
+              prepared: result.state,
+              examType,
+              calculator: measurementValueCalculator,
+            })
+          : result;
+      if (merged.status === 'empty') {
+        setNotice({
+          session,
+          message: 'AI 未返回有效数据，已保留当前标注',
+          error: true,
+        });
+        return;
+      }
+      if (merged.status === 'unchanged') {
+        setNotice({ session, message: '没有可补全的项目' });
+        return;
+      }
+      if (
+        result.status === 'ready' &&
+        result.state.imageSize &&
+        (!editor.imageNaturalSize?.width || !editor.imageNaturalSize.height)
+      ) {
+        editor.setImageNaturalSize(result.state.imageSize);
+      }
+      const filling = merged.mode === 'fill';
+      editor.applyAiSnapshot(merged.snapshot);
+      if (!filling && merged.snapshot.vertebraeLayer.length)
+        editor.setShowVertebraeLayer(true);
+      setNotice({
+        session,
+        message: formatAiMeasurementSummary(merged),
+        applied: filling ? merged.snapshot : undefined,
+      });
+    } catch (error) {
+      if (latest.current?.session !== session) return;
+      logger.error('AI测量失败:', error);
+      setNotice({
+        session,
+        message: 'AI 测量失败，已保留当前标注',
+        error: true,
+      });
+    } finally {
+      if (latest.current?.session === session) setPending(null);
+    }
+  };
+
+  const handleSaveMeasurements = () => {
+    setNotice(null);
     void saveMeasurements(
       imageId,
-      annotationVersion,
-      setAnnotationVersion,
+      options.annotationVersion,
+      options.setAnnotationVersion,
       imageNaturalSize,
-      standardDistance,
-      standardDistancePoints,
-      pointBindings,
-      measurements,
-      reportText,
+      snapshot.standardDistance,
+      snapshot.standardDistancePoints,
+      snapshot.pointBindings,
+      snapshot.measurements,
+      options.reportText,
       setIsSaving,
       setSaveMessage,
-      activeVertebraeLayer,
-      cfhAnnotation,
-      onAnnotationConflict
+      options.activeVertebraeLayer,
+      snapshot.cfhAnnotation,
+      options.onAnnotationConflict
     );
-  }, [
-    activeVertebraeLayer,
-    cfhAnnotation,
-    imageId,
-    imageNaturalSize,
-    measurements,
-    pointBindings,
-    reportText,
-    setSaveMessage,
-    standardDistance,
-    standardDistancePoints,
-    annotationVersion,
-    onAnnotationConflict,
-    setAnnotationVersion,
-  ]);
+  };
 
+  // 继续编辑后，普通撤回的目标已改变，不能再提示用户可以直接撤回补全。
+  const aiNotice =
+    notice?.session === session &&
+    (!notice.applied ||
+      areAnnotationEditorSnapshotsEqual(notice.applied, snapshot))
+      ? notice
+      : null;
   return {
     isSaving,
-    isAIMeasuring,
+    isAIMeasuring: pending === session,
+    drawing: options.drawing,
+    aiNotice,
     handleAIMeasurement,
     handleSaveMeasurements,
   };

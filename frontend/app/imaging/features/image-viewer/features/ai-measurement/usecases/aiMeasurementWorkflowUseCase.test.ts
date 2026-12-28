@@ -1,10 +1,7 @@
 import { expect, it, jest } from '@jest/globals';
 
 import { getColorForType } from '@xiehe/imaging-catalog/annotations';
-import {
-  AnnotationSource,
-  MeasurementData,
-} from '@xiehe/imaging-core/contracts';
+import { AnnotationSource } from '@xiehe/imaging-core/contracts';
 import type { PredictMeasurementsResponse } from '@/services/imageServices/aiMeasurementService';
 
 jest.mock('@/services/imageServices', () => ({
@@ -54,41 +51,14 @@ it('numbers AI Cobb measurements and uses the configured Cobb colors', async () 
       cobbAiMeasurement('Cobb-Auto3', 'L1', 'L5'),
     ],
   });
-  const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-  let capturedMeasurements: MeasurementData[] = [];
-
-  try {
-    await runAiMeasurementWorkflow({
-      imageId: 'image-1',
-      imageData: {
-        id: 'image-1',
-        patientName: 'test',
-        patientId: 'p1',
-        examType: 'ap',
-        studyDate: '2026-05-11',
-        captureTime: '09:00',
-        seriesCount: 1,
-        status: 'completed',
-      },
-      imageNaturalSize: { width: 1000, height: 1000 },
-      setImageNaturalSize: jest.fn(),
-      setMeasurements: next => {
-        capturedMeasurements =
-          typeof next === 'function' ? next(capturedMeasurements) : next;
-      },
-      setPointBindings: jest.fn(),
-      setSaveMessage: jest.fn(),
-      setIsAIMeasuring: jest.fn(),
-      setVertebraeLayer: jest.fn(),
-      setKeypoints: jest.fn(),
-      setShowVertebraeLayer: jest.fn(),
-      setCfhAnnotation: jest.fn(),
-      aiMeasurementIdsRef: { current: new Set<string>() },
-    });
-  } finally {
-    logSpy.mockRestore();
-  }
-
+  const result = await runAiMeasurementWorkflow({
+    imageId: 'image-1',
+    examType: '正位X光片',
+    imageNaturalSize: { width: 1000, height: 1000 },
+    calibration: { standardDistance: null, standardDistancePoints: [] },
+  });
+  if (result.status !== 'ready') throw new Error('未返回 AI 测量');
+  const capturedMeasurements = result.state.measurements;
   expect(capturedMeasurements.map(measurement => measurement.type)).toEqual([
     'cobb1',
     'cobb2',
@@ -130,36 +100,15 @@ it('hydrates keypoint layer from the AI measurement response', async () => {
     ],
     cfh: null,
   });
-  const setVertebraeLayer = jest.fn();
-  const setKeypoints = jest.fn();
-  const setShowVertebraeLayer = jest.fn();
-
-  await runAiMeasurementWorkflow({
+  const result = await runAiMeasurementWorkflow({
     imageId: 'image-1',
-    imageData: {
-      id: 'image-1',
-      patientName: 'test',
-      patientId: 'p1',
-      examType: '正位X光片',
-      studyDate: '2026-05-11',
-      captureTime: '09:00',
-      seriesCount: 1,
-      status: 'completed',
-    },
-    imageNaturalSize: { width: 1000, height: 1000 },
-    setImageNaturalSize: jest.fn(),
-    setMeasurements: jest.fn(),
-    setPointBindings: jest.fn(),
-    setSaveMessage: jest.fn(),
-    setIsAIMeasuring: jest.fn(),
-    setVertebraeLayer,
-    setKeypoints,
-    setShowVertebraeLayer,
-    setCfhAnnotation: jest.fn(),
-    aiMeasurementIdsRef: { current: new Set<string>() },
+    examType: '正位X光片',
+    imageNaturalSize: { width: 0, height: 0 },
+    calibration: { standardDistance: null, standardDistancePoints: [] },
   });
-
-  expect(setVertebraeLayer).toHaveBeenCalledWith([
+  if (result.status !== 'ready') throw new Error('未返回 AI 测量');
+  expect(result.state.imageSize).toEqual({ width: 1000, height: 1000 });
+  expect(result.state.vertebraeLayer).toEqual([
     {
       label: 'T1',
       corners: [
@@ -172,12 +121,12 @@ it('hydrates keypoint layer from the AI measurement response', async () => {
       source: AnnotationSource.AI,
     },
   ]);
-  expect(setKeypoints).toHaveBeenCalledWith(
+  expect(result.state.keypoints).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ id: 'T1-1', point: { x: 10, y: 10 } }),
     ])
   );
-  expect(setShowVertebraeLayer).toHaveBeenCalledWith(true);
+  expect(result.state.showVertebraeLayer).toBe(true);
 });
 
 it.each(['左侧曲位', '右侧曲位'])(
@@ -232,49 +181,25 @@ it.each(['左侧曲位', '右侧曲位'])(
       vertebrae: [t1Layer, poseLayer],
       cfh: null,
     });
-    let capturedMeasurements: MeasurementData[] = [];
-    const setVertebraeLayer = jest.fn();
-    const setKeypoints = jest.fn();
-
-    await runAiMeasurementWorkflow({
+    const result = await runAiMeasurementWorkflow({
       imageId: 'image-1',
-      imageData: {
-        id: 'image-1',
-        patientName: 'test',
-        patientId: 'p1',
-        examType,
-        studyDate: '2026-05-11',
-        captureTime: '09:00',
-        seriesCount: 1,
-        status: 'completed',
-      },
+      examType,
       imageNaturalSize: { width: 1000, height: 1000 },
-      setImageNaturalSize: jest.fn(),
-      setMeasurements: next => {
-        capturedMeasurements =
-          typeof next === 'function' ? next(capturedMeasurements) : next;
-      },
-      setPointBindings: jest.fn(),
-      setSaveMessage: jest.fn(),
-      setIsAIMeasuring: jest.fn(),
-      setVertebraeLayer,
-      setKeypoints,
-      setShowVertebraeLayer: jest.fn(),
-      setCfhAnnotation: jest.fn(),
-      aiMeasurementIdsRef: { current: new Set<string>() },
+      calibration: { standardDistance: null, standardDistancePoints: [] },
     });
-
+    if (result.status !== 'ready') throw new Error('未返回 AI 测量');
+    const capturedMeasurements = result.state.measurements;
     expect(capturedMeasurements.map(measurement => measurement.type)).toEqual([
       'cobb1',
     ]);
-    expect(setVertebraeLayer).toHaveBeenCalledWith([t1Layer]);
-    expect(setKeypoints).toHaveBeenCalledWith(
+    expect(result.state.vertebraeLayer).toEqual([t1Layer]);
+    expect(result.state.keypoints).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: 'T1-1' }),
         expect.objectContaining({ id: 'T1-4' }),
       ])
     );
-    expect(setKeypoints.mock.calls[0][0]).not.toEqual(
+    expect(result.state.keypoints).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ id: 'CL' })])
     );
   }

@@ -1,129 +1,63 @@
-import { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { getAiMeasurementsResponse } from '@/services/imageServices';
-import { createEmptyBindings } from '@xiehe/imaging-core/bindings';
-import { getAnnotationConfig } from '@xiehe/imaging-catalog/annotations';
-import { calculateMeasurementValue } from '@/app/imaging/features/image-viewer/features/measurements/application/usecases/calculateMeasurementValue';
-import { getDescriptionForType } from '@xiehe/imaging-catalog/annotations';
-import { runAiMeasurement } from '@xiehe/imaging-core/ai';
 import {
-  CfhAnnotation,
-  ImageSize,
-  MeasurementData,
-  VertebraAnnotation,
-} from '@xiehe/imaging-core/contracts';
-import type { ImageData } from '@xiehe/imaging-core/editor';
-import { KeypointAnnotation } from '@xiehe/imaging-core/keypoints';
-import { createLogger } from '@/lib/logger';
+  getAnnotationConfig,
+  getDescriptionForType,
+} from '@xiehe/imaging-catalog/annotations';
+import { calculateMeasurementValue } from '@/app/imaging/features/image-viewer/features/measurements/application/usecases/calculateMeasurementValue';
+import { runAiMeasurement } from '@xiehe/imaging-core/ai';
+import type { ImageSize } from '@xiehe/imaging-core/contracts';
+import type { AnnotationEditorSnapshot } from '@xiehe/imaging-core/editor';
 
-const logger = createLogger(
-  'app.imaging.features.image.viewer.features.ai.measurement.usecases.aiMeasurementWorkflowUseCase'
-);
+function resolveImageSize(size: ImageSize | null): ImageSize | null {
+  // 影像尚未加载时查看器尺寸为 0，不能将模型点位缩放至原点。
+  if (size && size.width > 0 && size.height > 0) return size;
+  const image = document.querySelector<HTMLImageElement>(
+    '[data-image-canvas] img'
+  );
+  return image && image.naturalWidth > 0 && image.naturalHeight > 0
+    ? { width: image.naturalWidth, height: image.naturalHeight }
+    : null;
+}
 
-export async function runAiMeasurementWorkflow({
+export function runAiMeasurementWorkflow({
   imageId,
-  imageData,
+  examType,
   imageNaturalSize,
-  setImageNaturalSize,
-  setMeasurements,
-  setPointBindings,
-  setSaveMessage,
-  setIsAIMeasuring,
-  setVertebraeLayer,
-  setKeypoints,
-  setShowVertebraeLayer,
-  setCfhAnnotation,
-  aiMeasurementIdsRef,
+  calibration,
 }: {
   imageId: string;
-  imageData: ImageData;
+  examType: string;
   imageNaturalSize: ImageSize | null;
-  setImageNaturalSize: (imageSize: ImageSize) => void;
-  setMeasurements: Dispatch<SetStateAction<MeasurementData[]>>;
-  setPointBindings: (bindings: ReturnType<typeof createEmptyBindings>) => void;
-  setSaveMessage: (message: string) => void;
-  setIsAIMeasuring: (isMeasuring: boolean) => void;
-  setVertebraeLayer: Dispatch<SetStateAction<VertebraAnnotation[]>>;
-  setKeypoints: Dispatch<SetStateAction<KeypointAnnotation[]>>;
-  setShowVertebraeLayer: (isVisible: boolean) => void;
-  setCfhAnnotation: Dispatch<SetStateAction<CfhAnnotation | null>>;
-  aiMeasurementIdsRef: MutableRefObject<Set<string>>;
-}): Promise<void> {
-  setIsAIMeasuring(true);
-  setSaveMessage('');
-
-  try {
-    let actualImageSize = imageNaturalSize;
-    if (!actualImageSize) {
-      const imgElement = document.querySelector(
-        '[data-image-canvas] img'
-      ) as HTMLImageElement;
-      if (imgElement && imgElement.naturalWidth > 0) {
-        actualImageSize = {
-          width: imgElement.naturalWidth,
-          height: imgElement.naturalHeight,
-        };
-        setImageNaturalSize(actualImageSize);
-      }
-    }
-
-    const calculationContext = {
-      standardDistance: null,
-      standardDistancePoints: [],
-      imageNaturalSize: actualImageSize,
-    };
-    const result = await runAiMeasurement({
-      imageId,
-      examType: imageData.examType,
-      actualImageSize,
-      port: { measure: getAiMeasurementsResponse },
-      resolveTool: type => {
-        const tool = getAnnotationConfig(type);
-        if (!tool) return null;
-        return {
-          id: tool.id,
-          category: tool.category === 'measurement' ? 'measurement' : 'support',
-          pointsNeeded: tool.pointsNeeded,
-        };
-      },
-      calculateValue: (type, points) =>
-        calculateMeasurementValue(type, points, calculationContext),
-      describeType: getDescriptionForType,
-      createId: () =>
-        Date.now().toString() + Math.random().toString(36).substring(2, 11),
-    });
-
-    if (result.status === 'ready') {
-      const prepared = result.state;
-      const aiMeasurements = prepared.measurements;
-
-      setMeasurements(aiMeasurements);
-      aiMeasurementIdsRef.current = new Set(
-        aiMeasurements.map((measurement: MeasurementData) => measurement.id)
-      );
-
-      // AI 替换整份标注快照时清空用户手动绑定。医学测量间的共享点位
-      // 由 measurement-keypoint-sync 根据解剖关键点实时同步，禁止再根据
-      // 坐标重合生成会跨点位布局持久化的 pos-* 原始下标绑定。
-      setPointBindings(createEmptyBindings());
-      setSaveMessage(`AI测量完成，已加载 ${aiMeasurements.length} 个标注`);
-      setTimeout(() => setSaveMessage(''), 3000);
-
-      setVertebraeLayer(prepared.vertebraeLayer);
-      setKeypoints(prepared.keypoints);
-      setShowVertebraeLayer(prepared.showVertebraeLayer);
-      setCfhAnnotation(prepared.cfhAnnotation);
-      if (!actualImageSize && prepared.imageSize) {
-        setImageNaturalSize(prepared.imageSize);
-      }
-    } else {
-      setSaveMessage('AI测量完成，但未返回有效数据');
-      setTimeout(() => setSaveMessage(''), 3000);
-    }
-  } catch (error) {
-    logger.error('AI测量失败:', error);
-    setSaveMessage('AI测量失败，请检查服务是否正常运行');
-    setTimeout(() => setSaveMessage(''), 3000);
-  } finally {
-    setIsAIMeasuring(false);
-  }
+  calibration: Pick<
+    AnnotationEditorSnapshot,
+    'standardDistance' | 'standardDistancePoints'
+  >;
+}) {
+  const actualImageSize = resolveImageSize(imageNaturalSize);
+  const calculationContext = {
+    examType,
+    standardDistance: calibration.standardDistance,
+    standardDistancePoints: calibration.standardDistancePoints,
+    imageNaturalSize: actualImageSize,
+  };
+  return runAiMeasurement({
+    imageId,
+    examType,
+    actualImageSize,
+    port: { measure: getAiMeasurementsResponse },
+    resolveTool: type => {
+      const tool = getAnnotationConfig(type);
+      if (!tool) return null;
+      return {
+        id: tool.id,
+        category: tool.category === 'measurement' ? 'measurement' : 'support',
+        pointsNeeded: tool.pointsNeeded,
+      };
+    },
+    calculateValue: (type, points) =>
+      calculateMeasurementValue(type, points, calculationContext),
+    describeType: getDescriptionForType,
+    createId: () =>
+      Date.now().toString() + Math.random().toString(36).substring(2, 11),
+  });
 }

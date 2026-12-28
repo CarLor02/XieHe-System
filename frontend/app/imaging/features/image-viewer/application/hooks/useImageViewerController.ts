@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hasExistingAnnotations } from '@xiehe/imaging-core/ai';
 import { useAnnotationEngine } from '@/app/imaging/features/image-viewer/features/bindings';
 import { useCanvasInteraction } from '@/app/imaging/features/image-viewer/features/annotation-canvas';
 import { getToolsForExamType as getTools } from '@xiehe/imaging-catalog/tools';
@@ -260,7 +261,7 @@ export function useImageViewerController({
     keypointWorkflow.handleToggleVertebraeLayer;
   const {
     keypoints: historyKeypoints,
-    setKeypoints: setHistoryKeypoints,
+    restoreSynchronizedKeypoints,
     vertebraeLayer: historyVertebraeLayer,
     setVertebraeLayer: setHistoryVertebraeLayer,
     cfhAnnotation: historyCfhAnnotation,
@@ -335,12 +336,15 @@ export function useImageViewerController({
     ]
   );
 
-  const restoreAnnotationHistorySnapshot = useCallback(
-    (snapshot: AnnotationEditorSnapshot) => {
+  const applyEditorSnapshot = useCallback(
+    (
+      snapshot: AnnotationEditorSnapshot,
+      reason: 'history-restore' | 'ai-measurement' = 'history-restore'
+    ) => {
       const transition = reduceAnnotationEditor(annotationHistorySnapshot, {
         type: 'replace-state',
         state: snapshot,
-        reason: 'history-restore',
+        reason,
       });
       const restored = transition.state;
       setMeasurements(restored.measurements);
@@ -348,7 +352,7 @@ export function useImageViewerController({
       setStandardDistanceValue(restored.standardDistanceValue);
       setStandardDistancePoints(restored.standardDistancePoints);
       setPointBindings(restored.pointBindings);
-      setHistoryKeypoints(restored.keypoints);
+      restoreSynchronizedKeypoints(restored.keypoints);
       setHistoryVertebraeLayer(restored.vertebraeLayer);
       setHistoryCfhAnnotation(restored.cfhAnnotation);
       restoreAiMeasurementIds(restored.aiMeasurementIds);
@@ -365,7 +369,7 @@ export function useImageViewerController({
       restoreAiMeasurementIds,
       setClickedPoints,
       setHistoryCfhAnnotation,
-      setHistoryKeypoints,
+      restoreSynchronizedKeypoints,
       setHistoryVertebraeLayer,
       setMeasurements,
       setPointBindings,
@@ -384,7 +388,7 @@ export function useImageViewerController({
     canRedo: canRedoAnnotationHistory,
   } = useAnnotationHistory<AnnotationEditorSnapshot>({
     snapshot: annotationHistorySnapshot,
-    restoreSnapshot: restoreAnnotationHistorySnapshot,
+    restoreSnapshot: applyEditorSnapshot,
     cloneSnapshot: cloneAnnotationEditorSnapshot,
     snapshotsEqual: areAnnotationEditorSnapshotsEqual,
   });
@@ -468,25 +472,29 @@ export function useImageViewerController({
 
   const studyHeaderActions = useStudyHeaderActions({
     imageId,
-    imageData,
+    examType: imageData.examType,
+    reloadToken: studyReloadToken,
+    drawing:
+      clickedPoints.length > 0 ||
+      isSettingStandardDistance ||
+      !!(avtPlacementSession || pelvicPlacementSession || cobbPlacementSession),
     annotationVersion,
     setAnnotationVersion,
     imageNaturalSize,
     setImageNaturalSize,
-    standardDistance,
-    standardDistancePoints,
-    pointBindings,
-    setPointBindings,
-    measurements,
-    setMeasurements,
+    snapshot: annotationHistorySnapshot,
+    applyAiSnapshot: snapshot => {
+      beginHistoryAction('ai-measurement', {
+        snapshot: annotationHistorySnapshot,
+        commitImmediately: true,
+      });
+      applyEditorSnapshot(snapshot, 'ai-measurement');
+      // 连续标点逐点提交。补全后原序列的待标 ID 可能已经存在。
+      if (keypointSequenceSession) handleCloseKeypointSequence();
+    },
     reportText,
     activeVertebraeLayer: keypointWorkflow.activeVertebraeLayer,
-    cfhAnnotation: keypointWorkflow.cfhAnnotation,
-    setVertebraeLayer: keypointWorkflow.setVertebraeLayer,
-    setKeypoints: keypointWorkflow.setKeypoints,
     setShowVertebraeLayer: keypointWorkflow.setShowVertebraeLayer,
-    setCfhAnnotation: keypointWorkflow.setCfhAnnotation,
-    aiMeasurementIdsRef: keypointWorkflow.aiMeasurementIdsRef,
     setSaveMessage,
     onAnnotationConflict: setAnnotationConflictMessage,
   });
@@ -945,13 +953,6 @@ export function useImageViewerController({
     keypointWorkflow.restoreFixedMeasurementsFromKeypoints();
   }, [beginHistoryAction, keypointWorkflow]);
 
-  const handleAIMeasurementWithHistory = useCallback(() => {
-    beginHistoryAction('ai-measurement', {
-      persistAcrossUnchangedRenders: true,
-    });
-    studyHeaderActions.handleAIMeasurement();
-  }, [beginHistoryAction, studyHeaderActions]);
-
   const handleAnnotationDataDragStart = useCallback(() => {
     beginHistoryAction('annotation-data-drag', {
       persistAcrossUnchangedRenders: true,
@@ -1049,7 +1050,16 @@ export function useImageViewerController({
       showVertebraeLayer: keypointWorkflow.showVertebraeLayer,
       onToggleVertebraeLayer: handleToggleVertebraeLayer,
       onSave: handleDebouncedSaveMeasurements,
-      onAIMeasure: handleAIMeasurementWithHistory,
+      onAIMeasure: studyHeaderActions.handleAIMeasurement,
+      isAiFill: hasExistingAnnotations(annotationHistorySnapshot),
+      drawing: studyHeaderActions.drawing,
+      aiNotice: studyHeaderActions.aiNotice,
+      onUndoAiFill:
+        canUndoAnnotationHistory &&
+        !studyHeaderActions.drawing &&
+        studyHeaderActions.aiNotice?.applied
+          ? undoAnnotationHistory
+          : undefined,
       onGenerateReport: handleReportGenerate,
     },
     canvasProps: {

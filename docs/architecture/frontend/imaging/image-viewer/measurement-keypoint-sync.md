@@ -28,7 +28,12 @@ frontend/.../features/measurement-keypoint-sync/application/
 - 所有数值计算通过 `MeasurementValueCalculator` 端口注入，应用用例不读取 Web
   catalog，也不产生 UI 错误文案。
 - 派生失败通过可选回调交给 Web logger；Core 不依赖具体日志实现。
-- React hooks 只决定何时执行 AI 初始派生、拖动重算和关键点增删同步。
+- Web 和 Expo 共用 `@xiehe/imaging-core/ai` 的 `mergeAiEditorState`。初测沿用模型
+  返回的测量值。已有标注时按关键点 ID 保留原坐标，再用最终点集、原标定和绑定规则
+  补齐固定测量。Cobb 只接受端椎明确、未重复且能重算的候选，已有手绘 Cobb 缺少
+  端椎时跳过通用 Cobb 候选。侧位单、双股骨头标注不能相互覆盖。
+- 补全只看当前草稿，已删除的项目可以重新补齐。空结果与无新增均不写入撤回历史。
+  Web 恢复合并或历史快照时，跳过该次关键点变化触发的重复重算。
 
 ## 依赖方向
 

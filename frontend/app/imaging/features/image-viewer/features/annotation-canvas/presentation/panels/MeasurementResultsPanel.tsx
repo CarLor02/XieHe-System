@@ -489,7 +489,7 @@ export default function MeasurementResultsPanel({
   return (
     <div
       data-canvas-wheel-blocker
-      className="absolute left-2 right-2 top-2 z-50 sm:left-4 sm:right-auto sm:top-4"
+      className="absolute left-2 right-2 top-2 z-50 sm:left-4 sm:right-auto sm:top-4 sm:w-[500px] sm:max-w-[calc(100%-15rem)]"
       onClick={event => event.stopPropagation()}
       onWheel={event => event.stopPropagation()}
       onPointerDown={event => event.stopPropagation()}
@@ -559,7 +559,7 @@ export default function MeasurementResultsPanel({
           })}
         </div>
       )}
-      <div className="w-full overflow-hidden rounded-lg bg-black/70 backdrop-blur-sm sm:w-[500px] sm:max-w-[calc(100vw-2rem)]">
+      <div className="w-full overflow-hidden rounded-lg bg-black/70 backdrop-blur-sm">
         <div className="flex items-center justify-between px-3 py-2 bg-black/20 w-full">
           <div className="flex items-center min-w-0">
             <button
@@ -591,6 +591,7 @@ export default function MeasurementResultsPanel({
             </span>
           </div>
           <button
+            aria-label={showResults ? '收起标注列表' : '展开标注列表'}
             onClick={onToggleResults}
             className="text-white/80 hover:text-white w-5 h-5 flex items-center justify-center flex-shrink-0 ml-2"
           >

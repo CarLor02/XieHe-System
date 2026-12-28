@@ -22,9 +22,7 @@ const PATIENT_GENDER_LABELS: Record<string, string> = {
 function formatPatientGender(gender?: string | null) {
   const normalizedGender = gender?.trim();
   if (!normalizedGender) return '性别不详';
-  return (
-    PATIENT_GENDER_LABELS[normalizedGender.toUpperCase()] || '性别不详'
-  );
+  return PATIENT_GENDER_LABELS[normalizedGender.toUpperCase()] || '性别不详';
 }
 
 function formatPatientAge(age?: number | null) {
@@ -40,6 +38,10 @@ interface StudyHeaderProps {
   isSaving: boolean;
   canUseKeypointTools: boolean;
   isAIMeasuring: boolean;
+  isAiFill: boolean;
+  drawing: boolean;
+  aiNotice?: { message: string; error?: boolean } | null;
+  onUndoAiFill?: () => void;
   hasVertebraeLayer: boolean;
   showVertebraeLayer: boolean;
   onToggleVertebraeLayer: () => void;
@@ -55,6 +57,10 @@ export default function StudyHeader({
   isSaving,
   canUseKeypointTools,
   isAIMeasuring,
+  isAiFill,
+  drawing,
+  aiNotice,
+  onUndoAiFill,
   hasVertebraeLayer,
   showVertebraeLayer,
   onToggleVertebraeLayer,
@@ -63,8 +69,7 @@ export default function StudyHeader({
   onGenerateReport,
 }: StudyHeaderProps) {
   const patientName = imageData.patientName.trim() || '患者不详';
-  const patientIdentifier =
-    imageData.patientIdentifier?.trim() || '患者ID不详';
+  const patientIdentifier = imageData.patientIdentifier?.trim() || '患者ID不详';
   const patientSummary = [
     `患者ID:${patientIdentifier}`,
     formatPatientGender(imageData.patientGender),
@@ -72,7 +77,7 @@ export default function StudyHeader({
   ].join(' · ');
 
   return (
-    <div className="bg-black/60 backdrop-blur-sm border-b border-gray-700 px-3 py-2 flex-shrink-0 sm:px-6 sm:py-3">
+    <div className="relative z-[60] bg-black/60 backdrop-blur-sm border-b border-gray-700 px-3 py-2 flex-shrink-0 sm:px-6 sm:py-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center space-x-3 sm:space-x-4">
           <Link
@@ -90,12 +95,31 @@ export default function StudyHeader({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
           {/* 保存状态提示 */}
           {saveMessage && (
             <div className="bg-green-500/80 text-white px-3 py-1 rounded text-sm flex items-center space-x-2">
               <i className="ri-check-line w-4 h-4 flex items-center justify-center"></i>
               <span>{saveMessage}</span>
+            </div>
+          )}
+
+          {/* 提示不能把顶栏挤成两行，否则画布适配高度时会让原有点位跳动。 */}
+          {!saveMessage && aiNotice && (
+            <div
+              role={aiNotice.error ? 'alert' : 'status'}
+              className={`absolute right-2 top-full mt-1 flex max-w-[calc(100%-1rem)] items-center gap-2 rounded px-3 py-1 text-sm shadow-lg xl:static xl:mt-0 xl:shadow-none ${aiNotice.error ? 'bg-red-950 text-red-200' : 'bg-blue-950 text-blue-100'}`}
+            >
+              <span>{aiNotice.message}</span>
+              {onUndoAiFill && (
+                <button
+                  type="button"
+                  onClick={onUndoAiFill}
+                  className="whitespace-nowrap py-1 text-blue-200 underline underline-offset-4 hover:text-white"
+                >
+                  撤回补全
+                </button>
+              )}
             </div>
           )}
 
@@ -122,26 +146,40 @@ export default function StudyHeader({
               }`}
               title={`${showVertebraeLayer ? '隐藏椎体检测层' : '显示椎体检测层'}，切换快捷键:Shift+D`}
             >
-              <i className={`${showVertebraeLayer ? 'ri-eye-line' : 'ri-eye-off-line'} w-4 h-4 flex items-center justify-center`}></i>
+              <i
+                className={`${showVertebraeLayer ? 'ri-eye-line' : 'ri-eye-off-line'} w-4 h-4 flex items-center justify-center`}
+              ></i>
               <span>检测层</span>
             </button>
           )}
 
           <button
             onClick={onAIMeasure}
-            disabled={isAIMeasuring}
+            disabled={isAIMeasuring || isSaving || drawing}
             className="text-white/80 hover:text-white px-2 py-2 rounded-lg hover:bg-white/10 text-sm whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 sm:px-3"
-            title="使用AI自动测量"
+            title={
+              drawing
+                ? '请先完成当前绘制'
+                : isAiFill
+                  ? '保留已有标注，仅补全缺失的点位和测量'
+                  : '使用 AI 自动测量'
+            }
           >
             {isAIMeasuring ? (
               <>
-                <i className="ri-loader-line w-4 h-4 flex items-center justify-center animate-spin"></i>
-                <span>测量中...</span>
+                <i
+                  aria-hidden="true"
+                  className="ri-loader-line w-4 h-4 flex items-center justify-center animate-spin"
+                ></i>
+                <span>{isAiFill ? '补全中…' : '测量中…'}</span>
               </>
             ) : (
               <>
-                <i className="ri-ruler-line w-4 h-4 flex items-center justify-center"></i>
-                <span>AI测量</span>
+                <i
+                  aria-hidden="true"
+                  className="ri-ruler-line w-4 h-4 flex items-center justify-center"
+                ></i>
+                <span>{isAiFill ? 'AI 补全' : 'AI 测量'}</span>
               </>
             )}
           </button>
