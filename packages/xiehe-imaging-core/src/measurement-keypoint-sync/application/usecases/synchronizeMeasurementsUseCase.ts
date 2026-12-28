@@ -1,8 +1,6 @@
 import {
   filterUniqueAnnotationDuplicates,
   getAnnotationTypeId,
-  getCobbSequenceNumber,
-  getMaxCobbSequenceNumber,
   type CalculationContext,
 } from '../../../measurements/domain';
 import type { MeasurementValueCalculator } from '../../../measurements/application/ports';
@@ -43,49 +41,6 @@ import { derivePelvicMeasurements } from './derivePelvicMeasurementsUseCase';
 import { orderDerivedMeasurementsByBindingRules } from '../orderDerivedMeasurementsByBindingRules';
 
 const DYNAMIC_PELVIC_RULE_IDS = new Set(['pi', 'pt', 'tpa']);
-
-function applyCobbSequenceTypes(
-  measurements: MeasurementData[],
-  startingCobbSequenceNumber: number,
-  calculationContext: CalculationContext,
-  calculator: MeasurementValueCalculator
-): MeasurementData[] {
-  let cobbSequenceNumber = Math.max(
-    startingCobbSequenceNumber,
-    getMaxCobbSequenceNumber(measurements)
-  );
-
-  return measurements.map(measurement => {
-    if (!isDerivedCobbMeasurement(measurement)) {
-      return measurement;
-    }
-
-    const existingSequenceNumber = getCobbSequenceNumber(measurement.type);
-    if (existingSequenceNumber !== null) {
-      return {
-        ...measurement,
-        value:
-          calculator.calculateType(
-            measurement.type,
-            measurement.points,
-            calculationContext
-          ) || measurement.value,
-      };
-    }
-
-    cobbSequenceNumber += 1;
-    const type = `cobb${cobbSequenceNumber}`;
-    return {
-      ...measurement,
-      type,
-      value: calculator.calculateType(
-        type,
-        measurement.points,
-        calculationContext
-      ),
-    };
-  });
-}
 
 /** 根据当前关键点生成可自动派生的测量候选项。 */
 export function deriveKeypointMeasurements({
@@ -228,139 +183,6 @@ function recalculateDerivedCandidateMeasurement({
     apexVertebra: measurement.apexVertebra ?? candidate.apexVertebra,
     pelvicMetadata: measurement.pelvicMetadata ?? candidate.pelvicMetadata,
   };
-}
-
-/**
- * AI 检测完成后的初始派生入口。
- *
- * 只有该流程允许从全量关键点创建 Cobb；普通点位移动只重算已有项。
- */
-export function deriveInitialMeasurementsFromKeypoints({
-  previousMeasurements,
-  keypoints,
-  cfhAnnotation,
-  examType,
-  isLateralView,
-  calculationContext,
-  aiMeasurementIds,
-  calculator,
-  onDerivationError,
-}: {
-  previousMeasurements: MeasurementData[];
-  keypoints: KeypointAnnotation[];
-  cfhAnnotation: CfhAnnotation | null;
-  examType: string;
-  isLateralView: boolean;
-  calculationContext: CalculationContext;
-  aiMeasurementIds: Set<string>;
-  calculator: MeasurementValueCalculator;
-  onDerivationError?: (error: unknown) => void;
-}): MeasurementData[] {
-  const boundCobbIds = new Set(
-    previousMeasurements
-      .filter(isDerivedCobbMeasurement)
-      .map(measurement => measurement.id)
-  );
-  const hasExistingDerivedCobb = boundCobbIds.size > 0;
-  const derivedWithValues = deriveKeypointMeasurements({
-    keypoints,
-    cfhAnnotation,
-    examType,
-    calculationContext,
-    previousMeasurements,
-    calculator,
-    onDerivationError,
-  }).filter(
-    measurement =>
-      !isDerivedCobbMeasurement(measurement) ||
-      (!hasExistingDerivedCobb && !boundCobbIds.has(measurement.id))
-  );
-
-  const retainedPreviousMeasurements = previousMeasurements.filter(
-    measurement =>
-      !measurement.id.startsWith(DERIVED_ID_PREFIX) &&
-      !isDerivedCobbMeasurement(measurement) &&
-      !aiMeasurementIds.has(measurement.id) &&
-      !(measurement.type === 'vertebra-center' && measurement.upperVertebra) &&
-      !isBoundAvtMeasurement(measurement) &&
-      measurement.id !== 'ap-keypoint-tts'
-  );
-
-  const boundCobbMeasurements = previousMeasurements
-    .filter(isDerivedCobbMeasurement)
-    .map(measurement =>
-      createBoundCobbMeasurement({
-        measurement,
-        keypoints,
-        examType,
-        calculationContext,
-        calculator,
-      })
-    )
-    .filter(
-      (measurement): measurement is MeasurementData => measurement !== null
-    );
-
-  const centerMeasurements = previousMeasurements
-    .filter(
-      measurement =>
-        measurement.type === 'vertebra-center' && measurement.upperVertebra
-    )
-    .map(measurement =>
-      createVertebraCenterMeasurement({
-        vertebra: measurement.upperVertebra!,
-        keypoints,
-        examType,
-        isLateralView,
-        calculationContext,
-        calculator,
-      })
-    )
-    .filter(
-      (measurement): measurement is MeasurementData => measurement !== null
-    );
-
-  const existingTts = previousMeasurements.find(
-    measurement => measurement.id === 'ap-keypoint-tts'
-  );
-  const ttsMeasurement =
-    existingTts?.upperVertebra && existingTts.lowerVertebra
-      ? createTtsMeasurement({
-          upperVertebra: existingTts.upperVertebra,
-          lowerVertebra: existingTts.lowerVertebra,
-          keypoints,
-          calculationContext,
-          calculator,
-        })
-      : null;
-  const avtMeasurements = previousMeasurements
-    .filter(isBoundAvtMeasurement)
-    .map(measurement =>
-      rebuildAvtMeasurement({
-        measurement,
-        keypoints,
-        calculationContext,
-        calculator,
-      })
-    )
-    .filter(
-      (measurement): measurement is MeasurementData => measurement !== null
-    );
-
-  const rebuiltDerivedMeasurements = applyCobbSequenceTypes(
-    [...derivedWithValues, ...boundCobbMeasurements],
-    getMaxCobbSequenceNumber(retainedPreviousMeasurements),
-    calculationContext,
-    calculator
-  );
-
-  return filterUniqueAnnotationDuplicates([
-    ...retainedPreviousMeasurements,
-    ...rebuiltDerivedMeasurements,
-    ...centerMeasurements,
-    ...avtMeasurements,
-    ...(ttsMeasurement ? [ttsMeasurement] : []),
-  ]);
 }
 
 /** 关键点变更后仅重算当前内存中已经存在或已经绑定的测量项。 */

@@ -5,7 +5,7 @@ import { expect, it, jest } from '@jest/globals';
 
 import { useMeasurementKeypointWorkflow } from '@/app/imaging/features/image-viewer/features/measurement-keypoint-sync/application/hooks/useMeasurementKeypointWorkflow';
 import { useMeasurementWorkflow } from '@/app/imaging/features/image-viewer/features/measurement-keypoint-sync/application/hooks/useMeasurementWorkflow';
-import { deriveInitialMeasurementsFromKeypoints } from '@xiehe/imaging-core/measurement-keypoint-sync';
+import { createNextBoundCobbMeasurement } from '@xiehe/imaging-core/measurement-keypoint-sync';
 import { measurementValueCalculator } from '@/app/imaging/features/image-viewer/features/measurements/application/usecases/calculateMeasurementValue';
 import type { CalculationContext } from '@xiehe/imaging-core/measurements';
 import { KeypointAnnotation } from '@xiehe/imaging-core/keypoints';
@@ -54,16 +54,17 @@ function apGlobalCobbKeypoints(): KeypointAnnotation[] {
 }
 
 function initialCobbMeasurements(keypoints: KeypointAnnotation[]) {
-  return deriveInitialMeasurementsFromKeypoints({
-    previousMeasurements: [],
+  const cobb = createNextBoundCobbMeasurement({
+    upperVertebra: 'T1',
+    lowerVertebra: 'L5',
+    existingMeasurements: [],
     keypoints,
-    cfhAnnotation: null,
     examType: '正位X光片',
-    isLateralView: false,
     calculationContext,
-    aiMeasurementIds: new Set(),
     calculator: measurementValueCalculator,
   });
+  if (!cobb) throw new Error('测试数据缺少 Cobb 端椎');
+  return [cobb];
 }
 
 function isNumberedCobb(measurement: MeasurementData): boolean {

@@ -11,7 +11,6 @@ import {
 } from './createBoundMeasurementUseCase';
 import {
   deriveKeypointMeasurements,
-  deriveInitialMeasurementsFromKeypoints,
   recalculateExistingMeasurementsFromKeypoints,
 } from './synchronizeMeasurementsUseCase';
 import { AnnotationSource } from '../../../shared/domain/contracts';
@@ -170,27 +169,6 @@ it('includes L5 in AP keypoint groups and complete AP render layers', () => {
   );
 });
 
-it('derives initial AP Cobb measurements from global endpoint candidates', () => {
-  const rebuilt = deriveInitialMeasurementsFromKeypoints({
-    previousMeasurements: [],
-    keypoints: t1L5GlobalCobbKeypoints(),
-    cfhAnnotation: null,
-    examType: '正位X光片',
-    isLateralView: false,
-    calculationContext,
-    calculator,
-    aiMeasurementIds: new Set(),
-  });
-
-  expect(rebuilt.find(measurement => measurement.type === 'cobb1')).toEqual(
-    expect.objectContaining({
-      upperVertebra: 'T1',
-      lowerVertebra: 'L5',
-      apexVertebra: null,
-    })
-  );
-});
-
 it('does not create a new Cobb while only recalculating existing measurements', () => {
   const rebuilt = recalculateExistingMeasurementsFromKeypoints({
     previousMeasurements: [],
@@ -290,40 +268,6 @@ it('removes a keypoint-bound L/R measurement when one dependency is deleted', ()
   });
 
   expect(synced).toEqual([]);
-});
-
-it('starts keypoint-derived Cobb numbering after the current maximum Cobb number', () => {
-  const previousMeasurements: MeasurementData[] = [
-    {
-      id: 'manual-cobb-1',
-      type: 'cobb1',
-      value: '10.00°',
-      points: [],
-    },
-    {
-      id: 'manual-cobb-3',
-      type: 'cobb3',
-      value: '20.00°',
-      points: [],
-    },
-  ];
-
-  const rebuilt = deriveInitialMeasurementsFromKeypoints({
-    previousMeasurements,
-    keypoints: t1L5GlobalCobbKeypoints(),
-    cfhAnnotation: null,
-    examType: '正位X光片',
-    isLateralView: false,
-    calculationContext,
-    calculator,
-    aiMeasurementIds: new Set(),
-  });
-
-  expect(
-    rebuilt
-      .map(measurement => measurement.type)
-      .filter(type => /^cobb\d+$/i.test(type))
-  ).toEqual(['cobb1', 'cobb3', 'cobb4']);
 });
 
 it('creates a numbered keypoint-bound Cobb from selected endpoint vertebrae', () => {
@@ -697,7 +641,7 @@ it('rebuilds multiple AVT measurements without changing their ids', () => {
     keypoint.id === 'SR' ? { ...keypoint, point: { x: 340, y: 410 } } : keypoint
   );
 
-  const rebuilt = deriveInitialMeasurementsFromKeypoints({
+  const rebuilt = recalculateExistingMeasurementsFromKeypoints({
     previousMeasurements,
     keypoints: movedKeypoints,
     cfhAnnotation: null,
@@ -1078,35 +1022,6 @@ it('derives lateral SS from S1 keypoints in left-to-right display order', () => 
       ],
     })
   );
-});
-
-it('replaces first-pass AI Cobb measurements with numbered initial keypoint-derived Cobb measurements', () => {
-  const firstPassCobb: MeasurementData[] = [
-    {
-      id: 'ai-cobb-1',
-      type: 'cobb1',
-      value: '20.00°',
-      points: [],
-      upperVertebra: 'T1',
-      lowerVertebra: 'L5',
-    },
-  ];
-  const keypoints = t1L5GlobalCobbKeypoints();
-
-  const rebuilt = deriveInitialMeasurementsFromKeypoints({
-    previousMeasurements: firstPassCobb,
-    keypoints,
-    cfhAnnotation: null,
-    examType: '正位X光片',
-    isLateralView: false,
-    calculationContext,
-    calculator,
-    aiMeasurementIds: new Set(['ai-cobb-1']),
-  });
-
-  const cobb = rebuilt.find(measurement => measurement.type === 'cobb1');
-  expect(cobb?.upperVertebra).toBe('T1');
-  expect(cobb?.lowerVertebra).toBe('L5');
 });
 
 it('keeps a keypoint-bound AI Cobb during the first keypoint recalculation', () => {
