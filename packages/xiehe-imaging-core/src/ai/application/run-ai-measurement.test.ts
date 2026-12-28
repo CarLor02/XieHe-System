@@ -58,7 +58,7 @@ describe('runAiMeasurement', () => {
     });
   });
 
-  it('hydrates lateral S1 and CFH from a single measurement response', async () => {
+  it('scales lateral S1 and CFH to the same image coordinates as the measurements', async () => {
     const left = { x: 10, y: 30 };
     const right = { x: 40, y: 32 };
     const cfh = {
@@ -68,6 +68,8 @@ describe('runAiMeasurement', () => {
     };
     const measure = vi.fn().mockResolvedValue({
       measurements: [],
+      imageWidth: 50,
+      imageHeight: 100,
       vertebrae: [
         {
           label: 'S1',
@@ -91,11 +93,11 @@ describe('runAiMeasurement', () => {
     expect(result).toMatchObject({
       status: 'ready',
       state: {
-        cfhAnnotation: cfh,
+        cfhAnnotation: { ...cfh, center: { x: 120, y: 70 } },
         keypoints: expect.arrayContaining([
-          expect.objectContaining({ id: 'S1-1', point: left }),
-          expect.objectContaining({ id: 'S1-2', point: right }),
-          expect.objectContaining({ id: 'CFH', point: cfh.center }),
+          expect.objectContaining({ id: 'S1-1', point: { x: 20, y: 30 } }),
+          expect.objectContaining({ id: 'S1-2', point: { x: 80, y: 32 } }),
+          expect.objectContaining({ id: 'CFH', point: { x: 120, y: 70 } }),
         ]),
       },
     });

@@ -1,5 +1,4 @@
 import {
-  filterUniqueAnnotationDuplicates,
   getAnnotationTypeId,
   type CalculationContext,
 } from '../../../measurements/domain';
@@ -46,6 +45,7 @@ export function deriveMissingFixedMeasurementsFromKeypoints({
   const existingTypes = new Set(
     previousMeasurements.map(getCanonicalBindingType)
   );
+  const existingIds = new Set(previousMeasurements.map(item => item.id));
   const autoDeriveRules =
     getAutoDeriveMeasurementKeypointBindingRules(examType);
   const fixedCandidates = deriveFixedMeasurements({
@@ -66,13 +66,12 @@ export function deriveMissingFixedMeasurementsFromKeypoints({
     ...fixedCandidates,
     ...pelvicCandidates,
   ]).filter(
-    candidate => !existingTypes.has(getCanonicalBindingType(candidate))
+    candidate =>
+      !existingTypes.has(getCanonicalBindingType(candidate)) &&
+      !existingIds.has(candidate.id)
   );
 
   return candidates.length === 0
     ? previousMeasurements
-    : filterUniqueAnnotationDuplicates([
-        ...previousMeasurements,
-        ...candidates,
-      ]);
+    : [...previousMeasurements, ...candidates];
 }
