@@ -1,7 +1,7 @@
 import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native';
 import { editorColors as c } from './editorTheme';
 
-export function EditorAnalysisOverlay() {
+export function EditorAnalysisOverlay({ label }: { label: string }) {
   return (
     <Modal
       transparent
@@ -14,12 +14,12 @@ export function EditorAnalysisOverlay() {
         <View
           style={styles.indicator}
           accessibilityRole="progressbar"
-          accessibilityLabel="正在运行 AI 测量"
+          accessibilityLabel={`正在运行 ${label}`}
           accessibilityState={{ busy: true }}
           accessibilityLiveRegion="polite"
         >
           <ActivityIndicator size="large" color={c.blueLight} />
-          <Text style={styles.label}>正在运行 AI 测量…</Text>
+          <Text style={styles.label}>正在运行 {label}…</Text>
         </View>
       </View>
     </Modal>

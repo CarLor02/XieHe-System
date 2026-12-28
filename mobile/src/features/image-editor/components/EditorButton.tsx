@@ -10,6 +10,7 @@ export function EditorButton({
   disabled = false,
   danger = false,
   compact = false,
+  showCompactLabel = false,
   primary = false,
 }: {
   label: string;
@@ -19,6 +20,7 @@ export function EditorButton({
   disabled?: boolean;
   danger?: boolean;
   compact?: boolean;
+  showCompactLabel?: boolean;
   primary?: boolean;
 }) {
   const color = danger ? c.danger : active ? c.blueLight : c.text;
@@ -44,8 +46,16 @@ export function EditorButton({
           size={compact ? 20 : 18}
         />
       )}
-      {!compact && (
-        <Text style={[styles.label, { color: primary ? '#FFF' : color }]}>
+      {(!compact || showCompactLabel) && (
+        <Text
+          numberOfLines={compact ? 1 : undefined}
+          adjustsFontSizeToFit={compact}
+          style={[
+            styles.label,
+            compact && styles.caption,
+            { color: primary ? '#FFF' : color },
+          ]}
+        >
           {label}
         </Text>
       )}
@@ -68,5 +78,7 @@ const styles = StyleSheet.create({
   },
   compact: { width: 44, paddingHorizontal: 0 },
   active: { backgroundColor: '#172D52', borderColor: '#3B82F6' },
+  stacked: { flexDirection: 'column', gap: 1 },
+  caption: { fontSize: 10 },
   label: { fontSize: 12, fontWeight: '600' },
 });

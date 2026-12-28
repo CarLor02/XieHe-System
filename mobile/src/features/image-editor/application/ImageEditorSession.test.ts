@@ -1116,6 +1116,58 @@ describe('AI and report application workflow', () => {
     );
     expect(session.getState().dirty).toBe(false);
   });
+  it('补全保留手工点和绑定，重复请求不占用撤销步骤，保存重开仍使用最终点位', async () => {
+    const { session, gateway } = await setup();
+    expect(session.aiActionLabel).toBe('AI 测量');
+    draw(session, 'ca', points.slice(0, 2));
+    draw(session, 'aux-length', points.slice(2, 4));
+    const [ca, line] = session.snapshot!.measurements;
+    expect(
+      session.bindPoints([
+        { annotationId: line.id, pointIndex: 0 },
+        { annotationId: ca.id, pointIndex: 0 },
+      ])
+    ).toBe(true);
+    const before = session.snapshot!;
+    expect(session.aiActionLabel).toBe('AI 补全');
+    gateway.measure.mockResolvedValue({
+      ...prediction,
+      vertebrae: ['CL', 'CR', 'IL', 'IR'].map((label, index) => {
+        const point = points[index + 4];
+        return {
+          label,
+          corners: [point, point, point, point],
+          confidence: 0.8,
+          source: AnnotationSource.AI,
+        };
+      }),
+    });
+    expect(await session.analyze()).toBe(true);
+    const filled = session.snapshot!;
+    expect(filled.measurements).toEqual([
+      ...before.measurements,
+      expect.objectContaining({ type: 'PO' }),
+    ]);
+    expect(filled.pointBindings).toEqual(before.pointBindings);
+    expect(filled.keypoints).toEqual(expect.arrayContaining(before.keypoints));
+    expect(session.getState().message).toMatchObject({
+      action: 'undo-ai-fill',
+    });
+    expect(await session.analyze()).toBe(false);
+    expect(session.getState().message).toBe('没有可补全的项目');
+    session.undo();
+    expect(session.snapshot).toEqual(before);
+    session.redo();
+    expect(session.snapshot).toEqual(filled);
+    expect(await session.save()).toBe(true);
+    const reopened = await setup(
+      image(gateway.save.mock.calls[0][0].annotation)
+    );
+    expect(reopened.session.snapshot?.keypoints).toEqual(filled.keypoints);
+    expect(reopened.session.snapshot?.pointBindings).toEqual(
+      filled.pointBindings
+    );
+  });
   it('keeps annotations and report when AI or report generation fails', async () => {
     const { session, gateway } = await setup();
     const before = session.snapshot;

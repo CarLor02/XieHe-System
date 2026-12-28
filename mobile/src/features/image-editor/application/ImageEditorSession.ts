@@ -1,6 +1,10 @@
 import { getApiErrorMessage, getApiErrorStatus } from '@xiehe/api-client';
 import type { ImageFileResponse } from '@xiehe/api-contracts/generated';
-import { runAiMeasurement } from '@xiehe/imaging-core/ai';
+import {
+  hasExistingAnnotations,
+  mergeAiEditorState,
+  runAiMeasurement,
+} from '@xiehe/imaging-core/ai';
 import { runMeasurementReport } from '@xiehe/imaging-core/reports';
 import {
   getAnnotationConfig,
@@ -80,7 +84,7 @@ export interface EditorState {
   working: 'ai' | 'report' | null;
   conflict: boolean;
   error: string;
-  message: string;
+  message: string | { text: string; action: 'undo-ai-fill' };
   tool: string;
   drawing: DrawingSession | null;
   drawingPreview: Point[];
@@ -163,6 +167,11 @@ export class ImageEditorSession {
       !this.state.working &&
       !this.state.conflict
     );
+  }
+  get aiActionLabel() {
+    return this.snapshot && hasExistingAnnotations(this.snapshot)
+      ? 'AI 补全'
+      : 'AI 测量';
   }
   get canAnalyze() {
     return (
@@ -742,10 +751,9 @@ export class ImageEditorSession {
   async analyze(): Promise<boolean> {
     if (!this.canAnalyze || !this.snapshot) return false;
     const generation = this.generation;
-    const base = historyPolicy.clone(this.snapshot);
+    const base = this.snapshot;
     this.update({ working: 'ai', error: '', message: '' });
     try {
-      // 与 Web 一致：AI 替换测量及检测层，清空手动绑定；用户核对后才保存。
       const result = await runAiMeasurement({
         imageId: this.imageId,
         examType: this.context.examType,
@@ -763,16 +771,12 @@ export class ImageEditorSession {
             : null;
         },
         calculateValue: (type, points) =>
-          measurementCalculator.calculateType(type, points, {
-            ...this.context,
-            standardDistance: null,
-            standardDistancePoints: [],
-          }),
+          measurementCalculator.calculateType(type, points, this.context),
         describeType: getDescriptionForType,
         createId: () => `ai-${this.imageId}-${++this.sequence}`,
       });
       if (generation !== this.generation) return false;
-      if (result.status === 'empty' || !result.state.measurements.length)
+      if (result.status === 'empty')
         throw new Error('AI 未返回有效测量，已保留当前标注');
       const prepared = result.state;
       if (
@@ -781,21 +785,27 @@ export class ImageEditorSession {
         prepared.imageSize.height <= 0
       )
         throw new Error('AI 未返回原图尺寸，已保留当前标注');
-      // TIFF 预览不能提供坐标尺寸；模型返回的原图尺寸可建立首次标注坐标系。
-      this.update({ imageSize: prepared.imageSize });
-      this.commit({
-        ...base,
-        measurements: prepared.measurements,
-        keypoints: prepared.keypoints,
-        vertebraeLayer: prepared.vertebraeLayer,
-        cfhAnnotation: prepared.cfhAnnotation,
-        pointBindings: createEmptyBindings(),
-        aiMeasurementIds: prepared.measurements.map(m => m.id),
+      const merged = mergeAiEditorState({
+        current: base,
+        prepared,
+        examType: this.context.examType,
+        calculator: measurementCalculator,
       });
+      if (merged.status === 'empty')
+        throw new Error('AI 未返回有效测量，已保留当前标注');
+      // TIFF 缩略图不能确定原图尺寸，即使无新增标注也允许恢复编辑能力。
+      this.update({ imageSize: prepared.imageSize });
+      if (merged.status === 'unchanged') {
+        this.update({ message: '没有可补全的项目' });
+        return false;
+      }
+      this.commit(merged.snapshot);
       this.update({
         selection: null,
         tool: 'hand',
-        message: 'AI 测量已载入，请核对点位后保存；可撤销此次替换',
+        message: hasExistingAnnotations(base)
+          ? { text: merged.message, action: 'undo-ai-fill' }
+          : merged.message + '，请核对后保存',
       });
       return true;
     } catch (cause) {

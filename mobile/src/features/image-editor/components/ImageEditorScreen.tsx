@@ -172,7 +172,8 @@ export function ImageEditorScreen({
               <>
                 <EditorButton
                   compact
-                  label="AI 测量"
+                  showCompactLabel
+                  label={session.aiActionLabel}
                   icon="sparkles-outline"
                   onPress={() => void session.analyze()}
                   disabled={!session.canAnalyze}
@@ -243,7 +244,21 @@ export function ImageEditorScreen({
                 color={c.success}
                 size={15}
               />
-              <Text style={styles.messageText}>{state.message}</Text>
+              <Text accessibilityLiveRegion="polite" style={styles.messageText}>
+                {typeof state.message === 'string'
+                  ? state.message
+                  : state.message.text}
+              </Text>
+              {typeof state.message !== 'string' &&
+                state.message.action === 'undo-ai-fill' && (
+                  <EditorButton
+                    label="撤回补全"
+                    onPress={() => session.undo()}
+                    disabled={
+                      !session.editable || state.dragging || !!state.drawing
+                    }
+                  />
+                )}
             </View>
           )}
           {!fullscreen && (
@@ -344,7 +359,9 @@ export function ImageEditorScreen({
           )}
         </>
       )}
-      {state.working === 'ai' && <EditorAnalysisOverlay />}
+      {state.working === 'ai' && (
+        <EditorAnalysisOverlay label={session.aiActionLabel} />
+      )}
       {confirmation && (
         <EditorConfirmDialog
           {...confirmations[confirmation]}
